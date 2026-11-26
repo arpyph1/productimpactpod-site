@@ -23,7 +23,7 @@ interface ArticleAd {
 }
 
 const SEED_PARTNERS = [
-  { slug: "ph1", name: "PH1", tagline: "Ship products that are proven to deliver impact in the AI era", logo_url: "https://github.com/arpyph1/my-assets/blob/main/ph1_logo-200-271.png?raw=true", website_url: "https://ph1.ca", tier: "founding", active: true, display_order: 0 },
+  { slug: "ph1", name: "PH1", tagline: "Ship products that are proven to deliver impact in the AI era", logo_url: "/ph1-logo.png", website_url: "https://ph1.ca", tier: "founding", active: true, display_order: 0 },
   { slug: "ai-value-acceleration", name: "AI Value Acceleration", tagline: "We find exactly where value stalls, why, and whose job it is to fix", logo_url: "https://aivalueacceleration.com/assets/logo-horizontal-dark-bg-B7ZF_V6_.png", website_url: "https://aivalueacceleration.com/", tier: "founding", active: true, display_order: 1 },
 ];
 
@@ -39,7 +39,7 @@ export default function PartnersScreen({ supabase }: Props) {
   const [adLink, setAdLink] = useState("");
   const DEFAULT_HOUSE_AD: HouseAd = {
     eyebrow: "Presented by",
-    logo_url: "https://github.com/arpyph1/my-assets/blob/main/ph1_logo-200-271.png?raw=true",
+    logo_url: "/ph1-logo.png",
     headline: "PH1 runs the user research that tells you whether your AI product actually works for real people — before you ship it.",
     body: "Ship products proven to deliver impact in the AI era.",
     link_url: "https://ph1.ca",

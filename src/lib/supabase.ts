@@ -3,6 +3,7 @@
 // Writes are handled by the existing publish_articles.py pipeline, not the site.
 
 import { createClient } from "@supabase/supabase-js";
+import { normalizeImageUrl } from "./assets";
 
 // Both values come from the Cloudflare Pages build environment (set in
 // Pages → Settings → Environment variables). No hardcoded fallback — we
@@ -557,6 +558,41 @@ export async function getSiteSetting(key: string): Promise<any> {
   })();
   _settingsCache.set(key, promise);
   return promise;
+}
+
+// ── Sponsors / partners (managed in Admin → Partners) ────────────────────────
+
+export interface SponsorRow {
+  name: string;
+  tagline: string;
+  url: string;
+  logoUrl: string;
+}
+
+let _sponsorsCache: Promise<SponsorRow[]> | null = null;
+
+// Active sponsors from the CMS, in display order. Returns [] on error or
+// when none are set so callers can fall back to their built-in defaults.
+export function getActiveSponsors(): Promise<SponsorRow[]> {
+  if (_sponsorsCache) return _sponsorsCache;
+  _sponsorsCache = (async () => {
+    const { data, error } = await supabase
+      .from("sponsors")
+      .select("name, tagline, logo_url, website_url, display_order")
+      .eq("active", true)
+      .order("display_order", { ascending: true });
+    if (error) {
+      console.warn(`[getActiveSponsors] ${error.code} ${error.message}`);
+      return [];
+    }
+    return (data ?? []).map((s: any) => ({
+      name: s.name,
+      tagline: s.tagline ?? "",
+      url: s.website_url || "#",
+      logoUrl: normalizeImageUrl(s.logo_url),
+    }));
+  })();
+  return _sponsorsCache;
 }
 
 // ── YouTube Shorts (via Supabase edge function) ─────────────────────────────

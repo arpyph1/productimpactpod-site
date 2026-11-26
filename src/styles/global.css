@@ -221,6 +221,12 @@ body {
   color: var(--text-primary-hex);
 }
 
+/* Table content: 3pt (4px) smaller than body text. Relative so it tracks
+ * the mobile body size (16.5px) as well as desktop (18px). */
+.article-prose table {
+  font-size: calc(1em - 4px);
+}
+
 .article-prose strong,
 .article-prose b {
   color: #ffffff;
