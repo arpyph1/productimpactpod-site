@@ -3,7 +3,7 @@ import BaseLayout from "@layouts/BaseLayout.astro";
 import Nav from "@components/Nav.astro";
 import Footer from "@components/Footer.astro";
 import { fetchPodcastEpisodes, fetchSubstackEditions } from "@lib/rss";
-import { getSiteSetting } from "@lib/supabase";
+import { getSiteSetting, getActiveSponsors } from "@lib/supabase";
 
 const rssEpisodes = await fetchPodcastEpisodes(50);
 const substackEditions = await fetchSubstackEditions(8);
@@ -43,10 +43,14 @@ const hosts = Array.isArray(pc.hosts) && pc.hosts.length > 0 ? pc.hosts : defaul
 const heroTagline = pc.hero_tagline ?? "Prove impact. Improve impact. Scale impact.";
 const heroDescription = pc.hero_description ?? "Follow the Product Impact Podcast to learn frameworks and strategies to ensure your product is delivering impact to users, teams, businesses, and communities. We investigate enterprise adoption and highlight builders/startups disrupting value creation.";
 
-const sponsors = [
-  { name: "PH1", tagline: "Ship products that are proven to deliver impact in the AI era", url: "https://ph1.ca", logoUrl: "https://github.com/arpyph1/my-assets/blob/main/ph1_logo-200-271.png?raw=true" },
+// Managed in Admin → Partners (sponsors table); built-in defaults only apply
+// when the CMS has no active sponsor with a logo.
+const defaultSponsors = [
+  { name: "PH1", tagline: "Ship products that are proven to deliver impact in the AI era", url: "https://ph1.ca", logoUrl: "/ph1-logo.png" },
   { name: "AI Value Acceleration", tagline: "We find exactly where value stalls, why, and whose job it is to fix", url: "https://aivalueacceleration.com/", logoUrl: "https://aivalueacceleration.com/assets/logo-horizontal-dark-bg-B7ZF_V6_.png" },
 ];
+const cmsSponsors = (await getActiveSponsors()).filter((s) => s.logoUrl);
+const sponsors = cmsSponsors.length ? cmsSponsors : defaultSponsors;
 
 const stats = [
   { value: "Top 2%", label: "MOST SHARED PODCASTS" },

@@ -5,7 +5,7 @@ import Footer from "@components/Footer.astro";
 import EntityHeadline from "@components/EntityHeadline.astro";
 import {
   getAllArticles, getAllThemes,
-  formatLabel, authorDisplayName, getSiteSetting,
+  formatLabel, authorDisplayName, getSiteSetting, getActiveSponsors,
 } from "@lib/supabase";
 import { fetchPodcastEpisodes, fetchSubstackEditions } from "@lib/rss";
 import { sanitizeHtml } from "@lib/sanitize";
@@ -91,14 +91,16 @@ featuredArticles.forEach((a) => shownSlugs.add(a.slug));
 
 const vertical2Articles = filterArticlesExcluding("vertical2").slice(0, 5);
 
-// Partners — real data from Lovable CMS
-const partners = [
+// Partners — managed in Admin → Partners (sponsors table). The built-in
+// defaults below are only used when the CMS has no active sponsors.
+const PARTNER_COLORS = ["#ff6b4a", "#9b7bff", "#f5a623", "#6bbf71"];
+const defaultPartners = [
   {
     name: "PH1",
     tagline: "Ship products that are proven to deliver impact in the AI era",
     cta: "",
     url: "https://ph1.ca",
-    logoUrl: "https://github.com/arpyph1/my-assets/blob/main/ph1_logo-200-271.png?raw=true",
+    logoUrl: "/ph1-logo.png",
     color: "#ff6b4a",
   },
   {
@@ -109,6 +111,13 @@ const partners = [
     logoUrl: "https://aivalueacceleration.com/assets/logo-horizontal-dark-bg-B7ZF_V6_.png",
     color: "#9b7bff",
   },
+];
+const cmsSponsors = await getActiveSponsors();
+const sponsorPartners = cmsSponsors.length
+  ? cmsSponsors.map((s, i) => ({ ...s, cta: "", color: PARTNER_COLORS[i % PARTNER_COLORS.length] }))
+  : defaultPartners;
+const partners = [
+  ...sponsorPartners,
   {
     name: "Become a Partner",
     tagline: "Reach thousands of product leaders and organizational product adoption leaders",
