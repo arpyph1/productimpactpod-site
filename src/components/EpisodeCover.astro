@@ -1,0 +1,75 @@
+---
+// Episode artwork with the logo-style record behind it, like a sleeve.
+// "tile": the record slides out on hover (grids). "sleeve": the record
+// always peeks out and slowly spins (hero / episode page). Ring art only
+// stands in for the artwork when an episode has no image.
+import RingArt from "@components/RingArt.astro";
+import type { RingColor } from "@lib/rings";
+
+interface Props {
+  imageUrl?: string | null;
+  title: string;
+  seed: string | number;
+  variant?: "tile" | "sleeve";
+  tint?: RingColor;
+  loading?: "eager" | "lazy";
+  /** Show a play button over the artwork. */
+  play?: boolean;
+  class?: string;
+}
+
+const { imageUrl, title, seed, variant = "tile", tint = "red", loading = "lazy", play = false, class: cls = "" } = Astro.props;
+---
+
+{variant === "sleeve" ? (
+  <div class={`epc-sleeve relative w-full ${cls}`} style="aspect-ratio: 1.38 / 1;">
+    <div class="absolute right-0 top-[3%] h-[94%] aspect-square" aria-hidden="true">
+      <RingArt variant="record" seed={seed} class="epc-spin w-full h-full" />
+    </div>
+    <div class="absolute left-0 top-0 h-full aspect-square rounded-md overflow-hidden bg-[#151413] shadow-[0_18px_40px_rgba(0,0,0,0.55)]">
+      {imageUrl ? (
+        <img src={imageUrl} alt={`${title} — episode artwork`} class="w-full h-full object-cover" loading={loading} decoding="async" width="600" height="600" />
+      ) : (
+        <RingArt variant="cover" seed={seed} tint={tint} class="w-full h-full" />
+      )}
+      {play && (
+        <span class="absolute left-3 bottom-3 w-12 h-12 rounded-full bg-[#ede8e2] flex items-center justify-center shadow-[0_0_0_5px_rgba(12,11,10,0.55)]" aria-hidden="true">
+          <svg class="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="#0c0b0a"><path d="M7 4v16l13-8z"/></svg>
+        </span>
+      )}
+    </div>
+  </div>
+) : (
+  <div class={`epc-tile relative ${cls}`}>
+    <div class="epc-record absolute inset-[5%] rounded-full" aria-hidden="true">
+      <RingArt variant="record" seed={seed} class="w-full h-full" />
+    </div>
+    <div class="relative z-[1] aspect-square rounded-md overflow-hidden bg-[#151413] border border-[#24211e]">
+      {imageUrl ? (
+        <img src={imageUrl} alt={`${title} — episode artwork`} class="w-full h-full object-cover" loading={loading} decoding="async" width="300" height="300" />
+      ) : (
+        <RingArt variant="cover" seed={seed} tint={tint} calm class="w-full h-full" />
+      )}
+      {play && (
+        <span class="epc-play absolute inset-0 flex items-center justify-center bg-black/25 opacity-0 transition-opacity" aria-hidden="true">
+          <span class="w-11 h-11 rounded-full bg-[#ede8e2] flex items-center justify-center">
+            <svg class="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="#0c0b0a"><path d="M7 4v16l13-8z"/></svg>
+          </span>
+        </span>
+      )}
+    </div>
+  </div>
+)}
+
+<style is:global>
+  .epc-record { transition: transform 0.6s cubic-bezier(.2,.8,.2,1); }
+  .group:hover .epc-record, .group:focus-visible .epc-record { transform: translateX(24%) rotate(50deg); }
+  .group:hover .epc-play, .group:focus-visible .epc-play { opacity: 1; }
+  .epc-spin { animation: epc-spin 40s linear infinite; }
+  @keyframes epc-spin { to { rotate: 360deg; } }
+  @media (prefers-reduced-motion: reduce) {
+    .epc-spin { animation: none; }
+    .epc-record { transition: none; }
+    .group:hover .epc-record { transform: none; }
+  }
+</style>

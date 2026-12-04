@@ -15,6 +15,7 @@
 import BaseLayout from "@layouts/BaseLayout.astro";
 import Nav from "@components/Nav.astro";
 import Footer from "@components/Footer.astro";
+import RingArt from "@components/RingArt.astro";
 
 const siteUrl = "https://productimpactpod.com";
 
@@ -42,28 +43,28 @@ const benefits = [
     n: "01",
     title: "A shot at a free seat",
     desc: `One listener wins a full seat in the ${COHORT_LABEL} live cohort — a ${COURSE_PRICE} value, on us.`,
-    from: "#ff6b4a", to: "#f5a623",
+    from: "#ef584d", to: "#f39e4f",
     icon: "M12 8v13m0-13a4 4 0 10-4-4 4 4 0 004 4zm0 0a4 4 0 114-4 4 4 0 01-4 4zM4 12h16v9H4z",
   },
   {
     n: "02",
     title: "A coffee chat with us",
     desc: "Tick the box and we'll reach out to set up a quick chat — whether or not you win.",
-    from: "#9b7bff", to: "#c96bff",
+    from: "#8877a7", to: "#9992be",
     icon: "M3 8h14v6a5 5 0 01-5 5H8a5 5 0 01-5-5V8zm14 1h1a3 3 0 010 6h-1M7 2v2m4-2v2",
   },
   {
     n: "03",
     title: "Run a real study on your product",
     desc: "The cohort is built around one complete research study on your own AI product — you leave with evidence of what isn't working and what to change.",
-    from: "#4ab8c9", to: "#6bbf71",
+    from: "#689dc4", to: "#6d966d",
     icon: "M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z",
   },
   {
     n: "04",
     title: "Learn live from the hosts",
     desc: "Arpy Dragffy and Brittany Hobbs teach every session in a four-week live format, alongside a cohort of peers.",
-    from: "#f5a623", to: "#ff6b4a",
+    from: "#ecc94e", to: "#f39e4f",
     icon: "M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z",
   },
 ];
@@ -85,28 +86,28 @@ const learn = [
   jsonLd={jsonLd}
 >
   <Nav />
+  <RingArt variant="stripe" seed="wrapped-top" height={10} rows={2} class="block w-full h-[10px]" />
 
   <main class="wr-page relative overflow-hidden">
     {/* ───────── Hero ───────── */}
     <header class="relative px-4 md:px-6 pt-14 md:pt-20 pb-12 text-center">
-      <div class="wr-blob wr-blob-a" aria-hidden="true"></div>
-      <div class="wr-blob wr-blob-b" aria-hidden="true"></div>
-      <div class="wr-blob wr-blob-c" aria-hidden="true"></div>
+      <img src="/brand/rings.webp" alt="" aria-hidden="true" width="640" height="640" class="wr-rings wr-rings-a" />
+      <img src="/brand/rings.webp" alt="" aria-hidden="true" width="640" height="640" class="wr-rings wr-rings-b" />
 
       <div class="relative max-w-[880px] mx-auto">
         <div class="wr-sticker inline-block mb-6 px-5 py-2 rounded-full text-[12px] md:text-[13px] font-extrabold uppercase tracking-[0.18em] text-[#0a0a0a]">
           For our podcast listeners
         </div>
 
-        <h1 class="wr-title font-black uppercase leading-[0.86] tracking-tighter">
+        <h1 class="wr-title font-editorial leading-[0.88]">
           <span class="block">Thank</span>
-          <span class="block wr-title-grad">you!</span>
+          <span class="block wr-title-grad italic">you!</span>
         </h1>
 
         <p class="mt-7 text-[18px] md:text-[22px] text-[#d4d4d4] leading-snug max-w-[620px] mx-auto">
           Every listen, share, and reply keeps <strong class="text-white">Product Impact</strong> going.
           So here's a little something back — say hi below for a shot at a
-          <strong class="text-[#ffb199]"> free seat</strong> in our live course.
+          <strong class="text-[#f39e4f]"> free seat</strong> in our live course.
         </p>
 
         <div class="mt-10 relative inline-block">
@@ -117,13 +118,13 @@ const learn = [
               alt="Arpy Dragffy and Brittany Hobbs, hosts of Product Impact"
               class="block w-[260px] md:w-[300px] h-auto rounded-sm"
             />
-            <div class="mt-3 text-center text-[13px] font-bold text-[#222]" style="font-family: 'Comic Sans MS', 'Marker Felt', cursive;">
+            <div class="mt-2 text-center font-editorial italic text-[22px] leading-tight text-[#2a2421]">
               Arpy &amp; Brittany say thanks!
             </div>
           </div>
-          <span class="wr-star wr-star-1" aria-hidden="true">★</span>
-          <span class="wr-star wr-star-2" aria-hidden="true">★</span>
-          <span class="wr-star wr-star-3" aria-hidden="true">✦</span>
+          <RingArt variant="glyph" seed="wr-1" tint="yellow" class="wr-star wr-star-1" />
+          <RingArt variant="glyph" seed="wr-2" tint="red" class="wr-star wr-star-2" />
+          <RingArt variant="glyph" seed="wr-3" tint="purple" class="wr-star wr-star-3" />
         </div>
 
         <div class="mt-9">
@@ -136,8 +137,8 @@ const learn = [
     </header>
 
     {/* ───────── Marquee ───────── */}
-    <div class="wr-marquee border-y-2 border-[#ff6b4a] bg-[#ff6b4a] text-[#0a0a0a] overflow-hidden -rotate-1 my-4" aria-hidden="true">
-      <div class="wr-marquee-track flex whitespace-nowrap py-3 text-[18px] md:text-[22px] font-black uppercase tracking-wider">
+    <div class="wr-marquee border-y-2 border-[#ef584d] bg-[#ef584d] text-[#0c0b0a] overflow-hidden -rotate-1 my-4" aria-hidden="true">
+      <div class="wr-marquee-track flex whitespace-nowrap py-2.5 font-editorial text-[26px] md:text-[32px]">
         {[0, 1].map(() => (
           <div class="flex shrink-0 items-center">
             {marquee.map((m) => (
@@ -152,11 +153,11 @@ const learn = [
     <section id="enter" class="relative px-4 md:px-6 py-14 md:py-20 scroll-mt-8">
       <div class="max-w-[640px] mx-auto">
         <div class="text-center mb-8">
-          <div class="text-[13px] font-extrabold uppercase tracking-[0.2em] text-[#ff6b4a] mb-2">Your turn</div>
-          <h2 class="text-[34px] md:text-[48px] font-black text-white leading-[1] tracking-tight">
-            Tell us about <span class="wr-title-grad">you</span>
+          <div class="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#ef584d] mb-2">Your turn</div>
+          <h2 class="font-editorial text-[44px] md:text-[60px] text-[#ede8e2] leading-[1]">
+            Tell us about <span class="wr-title-grad italic">you</span>
           </h2>
-          <p class="mt-3 text-[16px] text-[#999]">
+          <p class="mt-3 text-[16px] text-[#b9b2aa]">
             Takes about a minute. One entry per person.
           </p>
         </div>
@@ -244,9 +245,9 @@ const learn = [
     <section class="relative px-4 md:px-6 pb-16 md:pb-24">
       <div class="max-w-[960px] mx-auto">
         <div class="text-center mb-10">
-          <div class="text-[13px] font-extrabold uppercase tracking-[0.2em] text-[#9b7bff] mb-2">What's in it for you</div>
-          <h2 class="text-[34px] md:text-[52px] font-black text-white leading-[1] tracking-tight">
-            Here's what you <span class="wr-title-grad">get</span>
+          <div class="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#9992be] mb-2">What's in it for you</div>
+          <h2 class="font-editorial text-[44px] md:text-[64px] text-[#ede8e2] leading-[1]">
+            Here's what you <span class="wr-title-grad italic">get</span>
           </h2>
         </div>
 
@@ -261,7 +262,7 @@ const learn = [
                 <div class="w-12 h-12 rounded-2xl bg-[#0a0a0a]/85 flex items-center justify-center mb-5">
                   <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d={b.icon} /></svg>
                 </div>
-                <h3 class="text-[24px] md:text-[26px] font-black leading-tight mb-2">{b.title}</h3>
+                <h3 class="font-editorial text-[30px] md:text-[34px] leading-[1.05] mb-2">{b.title}</h3>
                 <p class="text-[15px] md:text-[16px] font-medium leading-relaxed text-[#0a0a0a]/80">{b.desc}</p>
               </div>
             </div>
@@ -269,10 +270,10 @@ const learn = [
         </div>
 
         {/* About the course */}
-        <div class="mt-14 rounded-[28px] border-2 border-dashed border-[#2a2a2a] p-7 md:p-10">
-          <div class="text-[13px] font-extrabold uppercase tracking-[0.2em] text-[#4ab8c9] mb-2">The prize</div>
-          <h3 class="text-[26px] md:text-[34px] font-black text-white leading-tight mb-2">{COURSE_NAME}</h3>
-          <p class="text-[15px] text-[#999] leading-relaxed mb-6">
+        <div class="mt-14 rounded-[28px] border-2 border-dashed border-[#3a3430] p-7 md:p-10">
+          <div class="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#689dc4] mb-2">The prize</div>
+          <h3 class="font-editorial text-[32px] md:text-[42px] text-[#ede8e2] leading-[1.05] mb-2">{COURSE_NAME}</h3>
+          <p class="text-[15px] text-[#b9b2aa] leading-relaxed mb-6">
             A four-week live Maven cohort ({COHORT_LABEL}) with Arpy Dragffy and Brittany Hobbs —
             solving the problems that evals and telemetry can't.
           </p>
@@ -282,7 +283,7 @@ const learn = [
             ))}
           </div>
           <a href={COURSE_URL} target="_blank" rel="noopener"
-            class="inline-flex items-center gap-2 px-6 py-3 rounded-full border-2 border-[#4ab8c9] text-[14px] font-extrabold text-[#4ab8c9] hover:bg-[#4ab8c9] hover:text-[#0a0a0a] transition-colors">
+            class="inline-flex items-center gap-2 px-6 py-3 rounded-full border-2 border-[#689dc4] text-[14px] font-bold text-[#689dc4] hover:bg-[#689dc4] hover:text-[#0c0b0a] transition-colors">
             See the full syllabus on Maven →
           </a>
         </div>
@@ -299,29 +300,28 @@ const learn = [
 </BaseLayout>
 
 <style is:global>
-  .wr-page { background:
-    radial-gradient(1200px 500px at 50% -10%, rgba(255,107,74,0.12), transparent 60%),
-    radial-gradient(900px 500px at 100% 40%, rgba(155,123,255,0.10), transparent 60%),
-    radial-gradient(900px 500px at 0% 70%, rgba(74,184,201,0.08), transparent 60%);
-  }
+  .wr-page { background: #0c0b0a; }
 
-  .wr-title { font-size: clamp(76px, 17vw, 200px); color: #fff; }
+  .wr-title { font-size: clamp(84px, 19vw, 220px); color: #ede8e2; }
   .wr-title-grad {
-    background: linear-gradient(90deg, #ff6b4a, #f5a623 45%, #c96bff);
+    background: linear-gradient(90deg, #ef584d, #f39e4f 40%, #ecc94e 70%, #9992be);
     -webkit-background-clip: text; background-clip: text;
     -webkit-text-fill-color: transparent; color: transparent;
   }
 
   .wr-sticker {
-    background: linear-gradient(90deg, #f5a623, #ff8566);
+    background: #ecc94e;
     transform: rotate(-3deg);
-    box-shadow: 0 6px 0 rgba(255,107,74,0.35);
+    box-shadow: 0 6px 0 rgba(239,88,77,0.45);
   }
 
-  .wr-blob { position: absolute; border-radius: 9999px; filter: blur(70px); opacity: .55; pointer-events: none; }
-  .wr-blob-a { width: 340px; height: 340px; background: #ff6b4a; top: 30px; left: -80px; animation: wr-float 9s ease-in-out infinite; }
-  .wr-blob-b { width: 300px; height: 300px; background: #9b7bff; top: 120px; right: -90px; animation: wr-float 11s ease-in-out infinite reverse; }
-  .wr-blob-c { width: 240px; height: 240px; background: #4ab8c9; bottom: -40px; left: 30%; opacity: .35; animation: wr-float 13s ease-in-out infinite; }
+  .wr-rings { position: absolute; pointer-events: none; opacity: .5; animation: wr-spin 140s linear infinite; }
+  .wr-rings-a { width: 420px; height: 420px; top: -150px; left: -190px; }
+  .wr-rings-b { width: 360px; height: 360px; top: 210px; right: -170px; animation-direction: reverse; }
+  @media (max-width: 640px) {
+    .wr-rings-a { width: 260px; height: 260px; top: -110px; left: -140px; }
+    .wr-rings-b { width: 220px; height: 220px; top: 260px; right: -130px; }
+  }
 
   .wr-polaroid {
     background: #fafafa; padding: 14px 14px 16px; transform: rotate(-3deg);
@@ -330,22 +330,22 @@ const learn = [
   }
   .wr-polaroid:hover { transform: rotate(0deg) scale(1.03); }
 
-  .wr-star { position: absolute; color: #f5a623; font-size: 34px; animation: wr-twinkle 2.4s ease-in-out infinite; }
+  .wr-star { position: absolute; width: 34px; height: 34px; animation: wr-twinkle 2.4s ease-in-out infinite; }
   .wr-star-1 { top: -18px; right: -26px; }
-  .wr-star-2 { bottom: 10px; left: -34px; color: #ff6b4a; font-size: 26px; animation-delay: .8s; }
-  .wr-star-3 { top: 30%; right: -42px; color: #9b7bff; font-size: 28px; animation-delay: 1.5s; }
+  .wr-star-2 { bottom: 10px; left: -36px; width: 28px; height: 28px; animation-delay: .8s; }
+  .wr-star-3 { top: 30%; right: -46px; width: 30px; height: 30px; animation-delay: 1.5s; }
 
   .wr-cta {
-    background: linear-gradient(90deg, #ff6b4a, #f5a623);
-    box-shadow: 0 8px 0 rgba(255,107,74,0.28);
+    background: linear-gradient(90deg, #ef584d, #f39e4f);
+    box-shadow: 0 8px 0 rgba(239,88,77,0.3);
     transition: transform .15s ease, box-shadow .15s ease;
   }
-  .wr-cta:hover { transform: translateY(-2px); box-shadow: 0 10px 0 rgba(255,107,74,0.28); }
-  .wr-cta:active { transform: translateY(4px); box-shadow: 0 3px 0 rgba(255,107,74,0.28); }
+  .wr-cta:hover { transform: translateY(-2px); box-shadow: 0 10px 0 rgba(239,88,77,0.3); }
+  .wr-cta:active { transform: translateY(4px); box-shadow: 0 3px 0 rgba(239,88,77,0.3); }
 
   .wr-marquee-track { animation: wr-marquee 28s linear infinite; width: max-content; }
 
-  .wr-form-border { background: linear-gradient(135deg, #ff6b4a, #f5a623, #9b7bff, #4ab8c9); }
+  .wr-form-border { background: linear-gradient(135deg, #ef584d, #f39e4f, #ecc94e, #6d966d, #689dc4, #8877a7); }
 
   .wr-label { display:block; margin-bottom: 6px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #aaa; }
   .wr-input {
@@ -353,22 +353,22 @@ const learn = [
     border: 2px solid #232323; color: #fff; font-size: 16px; transition: border-color .15s, box-shadow .15s;
   }
   .wr-input::placeholder { color: #555; }
-  .wr-input:focus { outline: none; border-color: #ff6b4a; box-shadow: 0 0 0 4px rgba(255,107,74,0.15); }
+  .wr-input:focus { outline: none; border-color: #ef584d; box-shadow: 0 0 0 4px rgba(239,88,77,0.15); }
 
-  .wr-coffee { background: rgba(155,123,255,0.08); border: 2px solid rgba(155,123,255,0.25); transition: border-color .15s, background .15s; }
-  .wr-coffee:hover, .wr-coffee:has(input:checked) { border-color: #9b7bff; background: rgba(155,123,255,0.14); }
+  .wr-coffee { background: rgba(136,119,167,0.08); border: 2px solid rgba(136,119,167,0.3); transition: border-color .15s, background .15s; }
+  .wr-coffee:hover, .wr-coffee:has(input:checked) { border-color: #8877a7; background: rgba(136,119,167,0.16); }
 
   .wr-card { transform: rotate(var(--tilt, 0deg)); transition: transform .25s ease; }
   .wr-card:hover { transform: rotate(0deg) translateY(-4px); }
 
   .wr-chip { background: #151515; border: 1.5px solid #2a2a2a; }
 
-  @keyframes wr-float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-24px) } }
+  @keyframes wr-spin { to { rotate: 360deg; } }
   @keyframes wr-twinkle { 0%,100% { transform: scale(1) rotate(0deg); opacity: 1 } 50% { transform: scale(1.3) rotate(15deg); opacity: .6 } }
   @keyframes wr-marquee { from { transform: translateX(0) } to { transform: translateX(-50%) } }
 
   @media (prefers-reduced-motion: reduce) {
-    .wr-blob, .wr-star, .wr-marquee-track { animation: none; }
+    .wr-rings, .wr-star, .wr-marquee-track { animation: none; }
     .wr-polaroid, .wr-card, .wr-cta { transition: none; }
   }
 </style>
