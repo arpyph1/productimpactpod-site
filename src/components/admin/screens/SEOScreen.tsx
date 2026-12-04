@@ -52,7 +52,7 @@ export default function SEOScreen({ supabase }: Props) {
           <FieldRow label="Site Title" defaultValue={seo.default_title ?? "Product Impact — AI product news, releases, and case studies"} onSave={(v) => save("seo", { ...seo, default_title: v })} />
           <div>
             <label className="block text-[12px] font-medium text-[#888] mb-1.5">Site Description</label>
-            <TextareaRow defaultValue={seo.default_description ?? "AI product impact — news, releases, and case studies about the products transforming how we work and industries."} onSave={(v) => save("seo", { ...seo, default_description: v })} />
+            <TextareaRow defaultValue={seo.default_description ?? "AI strategy news and career growth for product teams — independent analysis, playbooks, and research for designers, researchers, and PMs building with AI."} onSave={(v) => save("seo", { ...seo, default_description: v })} />
           </div>
           <FieldRow label="Twitter Handle" defaultValue={seo.twitter_handle ?? "@productimpactpod"} onSave={(v) => save("seo", { ...seo, twitter_handle: v })} placeholder="@handle" />
         </div>

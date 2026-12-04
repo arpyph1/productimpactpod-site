@@ -1,0 +1,26 @@
+---
+// Substack signup card used on article pages (sidebar and mobile).
+// The form/email ids are wired by the article page script.
+import RingArt from "@components/RingArt.astro";
+
+interface Props {
+  formId: string;
+  emailId: string;
+}
+
+const { formId, emailId } = Astro.props;
+---
+
+<div class="relative overflow-hidden rounded-[14px] border border-[#24211e] bg-[#121110] p-5">
+  <RingArt variant="cover" seed={formId} tint="yellow" calm class="absolute -right-[92px] -top-[92px] w-[190px] h-[190px] opacity-50 pointer-events-none" />
+  <div class="relative">
+    <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#ecc94e]">Substack newsletter</div>
+    <h3 class="font-editorial text-[24px] leading-[1.08] text-[#ede8e2] mt-2 pr-10">AI Strategy News for Product Teams</h3>
+    <p class="text-[12.5px] text-[#7f7871] mt-2 mb-4 leading-relaxed">Free. Unsubscribe anytime.</p>
+    <form id={formId} class="flex items-center rounded-full border border-[#3a3430] bg-[#0c0b0a] pl-4 pr-1 py-1 focus-within:border-[#7f7871] transition-colors">
+      <input type="email" id={emailId} placeholder="you@company.com" required
+        class="flex-1 min-w-0 bg-transparent text-[16px] text-white placeholder:text-[#5a544f] focus:outline-none py-1.5" />
+      <button type="submit" class="px-4 py-2 rounded-full bg-[#ecc94e] text-[#14110f] text-[13px] font-semibold hover:brightness-105 transition shrink-0">Subscribe</button>
+    </form>
+  </div>
+</div>

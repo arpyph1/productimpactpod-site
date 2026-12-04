@@ -7,7 +7,9 @@ import BaseLayout from "@layouts/BaseLayout.astro";
 import Nav from "@components/Nav.astro";
 import Footer from "@components/Footer.astro";
 import EntityHeadline from "@components/EntityHeadline.astro";
-import StoryCard from "@components/StoryCard.astro";
+import RingArt from "@components/RingArt.astro";
+import ArticleSideList from "@components/ArticleSideList.astro";
+import ArticleNewsletterCard from "@components/ArticleNewsletterCard.astro";
 import SurveyWidget from "@components/SurveyWidget.astro";
 import StoryWidget from "@components/StoryWidget.astro";
 import { createClient } from "@supabase/supabase-js";
@@ -16,6 +18,7 @@ import { absoluteUrl } from "@lib/assets";
 import { mergeSchema } from "@lib/schema";
 import { getActiveArticleAds, injectArticleAds } from "@lib/articleAds";
 import { timeAgo } from "@lib/utils";
+import { themeRingColor, ringHex, ringTextHex, THEME_SHORT } from "@lib/rings";
 import {
   getAllArticles, getArticleBySlug, authorDisplayName,
   formatLabel, themeLabel, stripFirstH1, generateOverviewBullets,
@@ -74,6 +77,21 @@ if (sbUrlBuild && sbKeyBuild) {
 }
 
 const sidebarArticles = [...topRelated, ...topViewed];
+
+// Theme colour drives the kicker, overview rule, pull quotes, links and art.
+const primaryTheme = article.themes?.[0];
+const tint = themeRingColor(primaryTheme);
+const tintHex = ringHex(tint);
+const tintText = ringTextHex(tint);
+const themeName = primaryTheme ? (THEME_SHORT[primaryTheme] ?? themeLabel(primaryTheme)) : "";
+
+// "Up next": newest story in the same theme that isn't already in the sidebar.
+const sidebarIds = new Set(sidebarArticles.map((a) => a.id));
+const nextCandidates = allArticles
+  .filter((a) => a.published && a.slug !== article.slug && !sidebarIds.has(a.id))
+  .sort((x, y) => new Date(y.publish_date).getTime() - new Date(x.publish_date).getTime());
+const upNext = (primaryTheme && nextCandidates.find((a) => a.themes?.includes(primaryTheme))) || nextCandidates[0];
+const upNextLabel = upNext && primaryTheme && upNext.themes?.includes(primaryTheme) ? `Up next in ${themeName}` : "Up next";
 
 const latestEpisodes = await fetchPodcastEpisodes(3);
 
@@ -175,108 +193,118 @@ const bcJsonLd = {
   jsonLd={[...jsonLd, bcJsonLd]}
 >
   <Nav />
+  <RingArt variant="stripe" seed={`article-${article.slug}`} height={6} class="block w-full h-[6px]" />
 
-  <main class="max-w-[1200px] mx-auto px-4 md:px-6 pt-6 pb-16">
+  <main class="art-v3 max-w-[1200px] mx-auto px-4 md:px-6 pt-6 pb-16" style={`--t:${tintHex};--pq-accent:${tintHex}`}>
 
-    {/* ── Particle-style two-column layout ── */}
-    <div class="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-8 lg:gap-12">
+    {/* Breadcrumb */}
+    <nav class="text-[12px] text-[#7f7871] mb-5 flex items-center gap-1.5" aria-label="Breadcrumb">
+      <a href="/news/" class="hover:text-white">News</a>
+      {primaryTheme && (
+        <>
+          <span class="text-[#3a3430]">/</span>
+          <a href={`/themes/${primaryTheme}/`} class="hover:text-white">{themeName}</a>
+        </>
+      )}
+    </nav>
 
-      {/* ════ LEFT COLUMN: article ════
-          On <lg the column is full grid width; cap and center it so the
-          article doesn't sit flush-left against a 1100px-wide tablet viewport. */}
-      <div class="min-w-0 max-w-[760px] mx-auto lg:max-w-none lg:mx-0 w-full">
+    <div class="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-10 lg:gap-16">
 
-        {/* Metadata row — Particle style: format + time + themes inline */}
-        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 mb-3">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-[#ff6b4a] whitespace-nowrap">
-            {formatLabel(article.format)}
-          </span>
-          <span class="text-[10px] text-[#444]">·</span>
-          <span class="text-[10px] text-[#555] whitespace-nowrap">{timeAgo(article.publish_date)}</span>
-          {article.themes?.map((t) => (
+      {/* ════ LEFT COLUMN: article ════ */}
+      <div class="min-w-0 max-w-[760px] mx-auto lg:max-w-[720px] lg:mx-0 w-full">
+
+        {/* Kicker: theme · format · time · other themes */}
+        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-[#7f7871]">
+          {primaryTheme && (
+            <a href={`/themes/${primaryTheme}/`} class="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] hover:text-white transition-colors" style={`color:${tintText}`}>
+              <RingArt variant="mini" tint={tint} class="w-3 h-3" />{themeName}
+            </a>
+          )}
+          {primaryTheme && <span class="text-[#3a3430]">·</span>}
+          <span>{formatLabel(article.format)}</span>
+          <span class="text-[#3a3430]">·</span>
+          <span class="whitespace-nowrap">{timeAgo(article.publish_date)}</span>
+          {(article.themes ?? []).slice(1).map((t) => (
             <>
-              <span class="text-[10px] text-[#333]">·</span>
-              <a href={`/themes/${t}/`} class="text-[10px] text-[#555] hover:text-[#ff6b4a] transition-colors whitespace-nowrap">
-                {themeLabel(t)}
-              </a>
+              <span class="text-[#3a3430]">·</span>
+              <a href={`/themes/${t}/`} class="hover:text-white transition-colors whitespace-nowrap">{THEME_SHORT[t] ?? themeLabel(t)}</a>
             </>
           ))}
         </div>
 
-        {/* H1 headline — entity names highlighted in coral, Particle signature */}
+        {/* Headline — known entity names pick up the theme colour */}
         <EntityHeadline
           title={article.title}
           entities={[...(article.people ?? []), ...(article.organizations ?? []), ...(article.products ?? [])]}
           tag="h1"
-          class="text-[26px] sm:text-[32px] md:text-[40px] lg:text-[48px] font-extrabold text-white leading-[1.1] sm:leading-[1.08] tracking-[-0.01em] sm:tracking-[-0.03em] mb-3 break-words"
+          accent={tintText}
+          autoPick={false}
+          class="font-editorial text-[40px] sm:text-[48px] md:text-[56px] lg:text-[60px] leading-[1.03] md:leading-[1.0] tracking-[-0.015em] text-[#ede8e2] mt-4 mb-4 break-words"
         />
 
-        {/* Deck */}
         {article.subtitle && (
-          <p class="text-[16px] md:text-[18px] text-[#999] leading-relaxed mb-4 max-w-[640px]">
-            {article.subtitle}
-          </p>
+          <p class="text-[17px] md:text-[19px] text-[#b9b2aa] leading-relaxed max-w-[640px]">{article.subtitle}</p>
         )}
 
-        {/* Author + date + share row — wraps on narrow viewports */}
-        <div class="flex flex-wrap items-center justify-between gap-y-3 gap-x-4 py-4 mb-6 border-t border-b border-[#1a1a1a]">
+        {/* Byline + share */}
+        <div class="flex flex-wrap items-center justify-between gap-y-3 gap-x-4 py-3.5 mt-6 mb-7 border-t border-b border-[#24211e]">
           <div class="flex items-center gap-3 min-w-0">
-            <div class="w-8 h-8 rounded-full bg-[#1a1a1a] flex items-center justify-center flex-shrink-0">
-              <span class="text-[11px] font-bold text-[#ff6b4a]">{authorNames[0]?.charAt(0) ?? "A"}</span>
-            </div>
-            <div class="text-[12px] min-w-0">
-              <a href={`/people/${article.author_slugs?.[0] ?? "arpy-dragffy"}/`} class="text-[#ff6b4a] font-semibold hover:text-white transition-colors">{authorNames[0]}</a>
-              <span class="text-[#555]"> · <time datetime={pubISO}>{pubFormatted}</time>{article.read_time_minutes && ` · ${article.read_time_minutes} min read`}</span>
+            <span class="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 border-2 bg-[#1b1917]" style={`border-color:${tintHex}`}>
+              <span class="text-[13px] font-semibold text-[#ede8e2]">{authorNames[0]?.charAt(0) ?? "A"}</span>
+            </span>
+            <div class="text-[13px] min-w-0 leading-snug">
+              <a href={`/people/${primaryAuthorSlug}/`} class="block text-[#ede8e2] font-medium hover:text-white transition-colors">{authorNames[0]}</a>
+              <span class="text-[#7f7871]"><time datetime={pubISO}>{pubFormatted}</time>{article.read_time_minutes && ` · ${article.read_time_minutes} min read`}</span>
             </div>
           </div>
-          {/* Share buttons — 40×40 (above the 44 ideal but matches design density) */}
           <div class="flex items-center gap-2 flex-shrink-0">
             <a href={`https://www.linkedin.com/shareArticle?mini=true&url=${encodeURIComponent(articleUrl)}&title=${encodeURIComponent(article.title)}&summary=${encodeURIComponent(article.meta_description ?? '')}&source=Product+Impact`} target="_blank" rel="noopener" aria-label="Share on LinkedIn" title="Share on LinkedIn"
-              class="w-10 h-10 rounded-lg bg-[#111] border border-[#222] flex items-center justify-center text-[#666] hover:text-[#0077B5] hover:border-[#0077B5]/30 transition-all">
+              class="w-10 h-10 rounded-full border border-[#2a2622] flex items-center justify-center text-[#7f7871] hover:text-white hover:border-[#4a433d] transition-colors">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
             </a>
             <a href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(articleUrl)}&text=${encodeURIComponent(article.title)}`} target="_blank" rel="noopener" aria-label="Share on X" title="Share on X"
-              class="w-10 h-10 rounded-lg bg-[#111] border border-[#222] flex items-center justify-center text-[#666] hover:text-white hover:border-[#444] transition-all">
+              class="w-10 h-10 rounded-full border border-[#2a2622] flex items-center justify-center text-[#7f7871] hover:text-white hover:border-[#4a433d] transition-colors">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
             </a>
             <button id="copy-link-btn" aria-label="Copy link" title="Copy link"
-              class="w-10 h-10 rounded-lg bg-[#111] border border-[#222] flex items-center justify-center text-[#666] hover:text-[#ff6b4a] hover:border-[#ff6b4a]/30 transition-all">
+              class="w-10 h-10 rounded-full border border-[#2a2622] flex items-center justify-center text-[#7f7871] hover:text-white hover:border-[#4a433d] transition-colors">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>
             </button>
           </div>
         </div>
 
-        {/* Hero image (if exists) */}
+        {/* Hero image with a ring corner in the theme colour */}
         {article.hero_image_url && (
-          <figure class="mb-8 -mx-4 md:mx-0 relative">
-            <img
-              src={article.hero_image_url}
-              alt={article.hero_image_alt ?? article.title}
-              width="1200" height="628" loading="eager" fetchpriority="high" decoding="sync"
-              class="w-full rounded-none md:rounded-xl aspect-[1.91/1] object-cover"
-            />
-            <button id="hero-fav-btn" type="button" title="Favourite this article"
-              class="absolute top-4 right-4 md:top-5 md:right-5 w-10 h-10 rounded-full bg-black/40 backdrop-blur-sm border border-white/10 flex items-center justify-center text-white/60 hover:text-[#ff6b4a] hover:border-[#ff6b4a]/30 transition-all group">
-              <svg class="w-5 h-5 transition-transform group-hover:scale-110" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg>
-            </button>
+          <figure class="mb-8 -mx-4 md:mx-0">
+            <div class="relative overflow-hidden md:rounded-sm">
+              <img
+                src={article.hero_image_url}
+                alt={article.hero_image_alt ?? article.title}
+                width="1200" height="628" loading="eager" fetchpriority="high" decoding="sync"
+                class="w-full aspect-[1.91/1] object-cover"
+              />
+              <RingArt variant="corner" seed={article.slug} tint={tint} class="absolute right-0 bottom-0 w-[32%] max-w-[230px] h-auto pointer-events-none" />
+              <button id="hero-fav-btn" type="button" title="Favourite this article"
+                class="absolute top-4 right-4 md:top-5 md:right-5 w-10 h-10 rounded-full bg-black/45 backdrop-blur-sm border border-white/10 flex items-center justify-center text-white/70 hover:text-white transition-all group">
+                <svg class="w-5 h-5 transition-transform group-hover:scale-110" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg>
+              </button>
+            </div>
             {article.hero_image_credit && (
-              <figcaption class="text-[11px] text-[#555] mt-2 px-4 md:px-0">
+              <figcaption class="text-[11px] text-[#5a544f] mt-2 px-4 md:px-0">
                 Photo: {article.hero_image_credit}
               </figcaption>
             )}
           </figure>
         )}
 
-        {/* ── Overview bullets — Particle's signature pattern ── */}
+        {/* Overview bullets */}
         {bullets.length > 0 && (
-          <div class="mb-8 p-5 rounded-xl border border-[#1a1a1a] bg-[#0d0d0d]">
-            <div class="text-[10px] font-bold uppercase tracking-[0.1em] text-[#ff6b4a] mb-3">
-              Overview
-            </div>
-            <ul class="space-y-3">
+          <div class="mb-9 pl-5 border-l-2" style={`border-color:${tintHex}`}>
+            <div class="text-[11px] font-semibold uppercase tracking-[0.14em]" style={`color:${tintText}`}>Overview</div>
+            <ul class="mt-3 space-y-2.5">
               {bullets.map((b) => (
-                <li class="flex gap-2.5 text-[15px] leading-[1.65] text-[#ddd]">
-                  <span class="text-[#ff6b4a] mt-1.5 flex-shrink-0 text-[8px]">●</span>
+                <li class="grid grid-cols-[18px_1fr] gap-2 text-[16px] leading-[1.6] text-[#d8d2cb]">
+                  <RingArt variant="mini" tint={tint} class="w-3 h-3 mt-[7px]" />
                   <span>{b}</span>
                 </li>
               ))}
@@ -292,79 +320,77 @@ const bcJsonLd = {
         )}
         {cleanedHtml.includes('data-survey-id') && <SurveyWidget />}
 
-        {/* ── Tags — AI-generated search slugs ── */}
+        {/* ── Tags ── */}
         {(article.tags ?? []).length > 0 && (
-          <div class="mt-10 pt-6 border-t border-[#1a1a1a]">
-            <div>
-              <div class="text-[10px] font-bold uppercase tracking-[0.1em] text-[#555] mb-2">Related tags</div>
-              <div class="flex flex-wrap gap-1.5">
-                {(article.tags ?? []).slice(0, 20).map((t) => (
-                  <a href={`/tags/${t}/`}
-                    class="inline-flex items-center px-2 py-0.5 rounded text-[11px] text-[#888] bg-[#101010] border border-[#1a1a1a] hover:text-[#ff6b4a] hover:border-[#ff6b4a]/30 transition-colors">
-                    {t.replace(/-/g, " ")}
-                  </a>
-                ))}
-              </div>
+          <div class="mt-10">
+            <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7f7871] mb-3">Related tags</div>
+            <div class="flex flex-wrap gap-2">
+              {(article.tags ?? []).slice(0, 20).map((t) => (
+                <a href={`/tags/${t}/`}
+                  class="inline-flex items-center px-3 py-1.5 rounded-full text-[12px] text-[#b9b2aa] border border-[#2a2622] hover:text-white hover:border-[#4a433d] transition-colors">
+                  {t.replace(/-/g, " ")}
+                </a>
+              ))}
             </div>
           </div>
         )}
 
         {/* ── Heart reactions ── */}
-        <div class="mt-12 pt-8 border-t border-[#1a1a1a]"
+        <div class="mt-10 py-6 border-t border-b border-[#24211e]"
           data-article-id={article.id}
           data-sb-url={import.meta.env.PUBLIC_SUPABASE_URL}
           data-sb-key={import.meta.env.PUBLIC_SUPABASE_ANON_KEY}
           id="engagement-container">
           <div class="flex items-center justify-between mb-4">
-            <p class="text-[14px] font-bold text-white">How helpful was this article?</p>
-            <span id="heart-count" class="text-[14px] font-semibold text-[#ff6b4a]"></span>
+            <p class="font-editorial text-[24px] leading-tight text-[#ede8e2]">How helpful was this article?</p>
+            <span id="heart-count" class="text-[14px] font-semibold" style={`color:${tintText}`}></span>
           </div>
-          <div class="flex gap-3">
+          <div class="flex flex-wrap gap-2.5">
             <button type="button" data-hearts="1"
-              class="heart-btn flex items-center gap-2.5 px-6 py-3.5 rounded-xl bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:border-[#ff6b4a]/40 hover:bg-[#ff6b4a]/10 transition-all group">
-              <span class="text-[20px] group-hover:scale-110 transition-transform">❤️</span>
-              <span class="text-[14px] font-semibold">Good</span>
+              class="heart-btn flex items-center gap-2 px-5 py-3 rounded-full border border-[#2a2622] text-[#ede8e2] hover:border-[#4a433d] hover:bg-white/[0.03] transition-all group">
+              <span class="text-[17px] group-hover:scale-110 transition-transform">❤️</span>
+              <span class="text-[14px] font-medium">Good</span>
             </button>
             <button type="button" data-hearts="2"
-              class="heart-btn flex items-center gap-2.5 px-6 py-3.5 rounded-xl bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:border-[#ff6b4a]/40 hover:bg-[#ff6b4a]/10 transition-all group">
-              <span class="text-[20px] group-hover:scale-110 transition-transform">❤️❤️</span>
-              <span class="text-[14px] font-semibold">Great</span>
+              class="heart-btn flex items-center gap-2 px-5 py-3 rounded-full border border-[#2a2622] text-[#ede8e2] hover:border-[#4a433d] hover:bg-white/[0.03] transition-all group">
+              <span class="text-[17px] group-hover:scale-110 transition-transform">❤️❤️</span>
+              <span class="text-[14px] font-medium">Great</span>
             </button>
             <button type="button" data-hearts="3"
-              class="heart-btn flex items-center gap-2.5 px-6 py-3.5 rounded-xl bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:border-[#ff6b4a]/40 hover:bg-[#ff6b4a]/10 transition-all group">
-              <span class="text-[20px] group-hover:scale-110 transition-transform">❤️❤️❤️</span>
-              <span class="text-[14px] font-semibold">Must read</span>
+              class="heart-btn flex items-center gap-2 px-5 py-3 rounded-full border border-[#2a2622] text-[#ede8e2] hover:border-[#4a433d] hover:bg-white/[0.03] transition-all group">
+              <span class="text-[17px] group-hover:scale-110 transition-transform">❤️❤️❤️</span>
+              <span class="text-[14px] font-medium">Must read</span>
             </button>
           </div>
         </div>
 
-        {/* ── Social sharing — large buttons ── */}
-        <div class="mt-10 pt-8 border-t border-[#1a1a1a]">
-          <p class="text-[11px] font-bold uppercase tracking-wider text-[#555] mb-4">Share this article</p>
-          <div class="flex flex-wrap gap-3">
+        {/* ── Share ── */}
+        <div class="mt-8">
+          <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7f7871] mb-3">Share this article</p>
+          <div class="flex flex-wrap gap-2.5">
             <a href={`https://www.linkedin.com/shareArticle?mini=true&url=${encodeURIComponent(articleUrl)}&title=${encodeURIComponent(article.title)}&summary=${encodeURIComponent(linkedinSummary)}&source=Product+Impact`} target="_blank" rel="noopener"
-              class="flex items-center gap-2.5 px-5 py-3 rounded-xl bg-[#0A66C2]/10 border border-[#0A66C2]/20 text-[#0A66C2] hover:bg-[#0A66C2]/20 transition-colors">
-              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
-              <span class="text-[14px] font-semibold">LinkedIn</span>
+              class="flex items-center gap-2 px-4 py-2.5 rounded-full border border-[#2a2622] text-[#b9b2aa] hover:text-white hover:border-[#4a433d] transition-colors">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+              <span class="text-[13px] font-medium">LinkedIn</span>
             </a>
             <a href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(twitterShareText)}`} target="_blank" rel="noopener"
-              class="flex items-center gap-2.5 px-5 py-3 rounded-xl bg-white/5 border border-white/10 text-white hover:bg-white/10 transition-colors">
-              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-              <span class="text-[14px] font-semibold">X / Twitter</span>
+              class="flex items-center gap-2 px-4 py-2.5 rounded-full border border-[#2a2622] text-[#b9b2aa] hover:text-white hover:border-[#4a433d] transition-colors">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+              <span class="text-[13px] font-medium">X / Twitter</span>
             </a>
             <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(articleUrl)}`} target="_blank" rel="noopener"
-              class="flex items-center gap-2.5 px-5 py-3 rounded-xl bg-[#1877F2]/10 border border-[#1877F2]/20 text-[#1877F2] hover:bg-[#1877F2]/20 transition-colors">
-              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
-              <span class="text-[14px] font-semibold">Facebook</span>
+              class="flex items-center gap-2 px-4 py-2.5 rounded-full border border-[#2a2622] text-[#b9b2aa] hover:text-white hover:border-[#4a433d] transition-colors">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+              <span class="text-[13px] font-medium">Facebook</span>
             </a>
             <a href={`mailto:?subject=${encodeURIComponent(article.title)}&body=${encodeURIComponent(`${article.title}\n\n${article.meta_description ?? ''}\n\n${articleUrl}`)}`}
-              class="flex items-center gap-2.5 px-5 py-3 rounded-xl bg-[#ff6b4a]/10 border border-[#ff6b4a]/20 text-[#ff6b4a] hover:bg-[#ff6b4a]/20 transition-colors">
-              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><path d="M22 6l-10 7L2 6"/></svg>
-              <span class="text-[14px] font-semibold">Email</span>
+              class="flex items-center gap-2 px-4 py-2.5 rounded-full border border-[#2a2622] text-[#b9b2aa] hover:text-white hover:border-[#4a433d] transition-colors">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><path d="M22 6l-10 7L2 6"/></svg>
+              <span class="text-[13px] font-medium">Email</span>
             </a>
-            <button id="copy-link-bottom" class="flex items-center gap-2.5 px-5 py-3 rounded-xl bg-[#111] border border-[#222] text-[#888] hover:text-white hover:border-[#444] transition-colors">
-              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>
-              <span class="text-[14px] font-semibold">Copy Link</span>
+            <button id="copy-link-bottom" class="flex items-center gap-2 px-4 py-2.5 rounded-full border border-[#2a2622] text-[#b9b2aa] hover:text-white hover:border-[#4a433d] transition-colors">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>
+              <span class="text-[13px] font-medium">Copy link</span>
             </button>
           </div>
         </div>
@@ -373,35 +399,32 @@ const bcJsonLd = {
         <StoryWidget articleSlug={article.slug} />
 
         {/* ── Author card ── */}
-        <div class="mt-10 pt-8 border-t border-[#1a1a1a]">
-          <div class="flex items-start gap-4">
-            <div class="w-14 h-14 rounded-full bg-[#1a1a1a] flex items-center justify-center flex-shrink-0">
-              <span class="text-[18px] font-bold text-[#ff6b4a]">
-                {authorNames[0]?.charAt(0) ?? "A"}
-              </span>
-            </div>
-            <div>
-              <a href={`/people/${article.author_slugs?.[0] ?? "arpy-dragffy"}/`} class="text-[16px] font-bold text-white hover:text-[#ff6b4a] transition-colors">
-                {authorNames[0]}
+        <div class="mt-10 grid grid-cols-[64px_1fr] md:grid-cols-[72px_1fr] gap-5 p-5 md:p-6 rounded-[14px] border border-[#1b1917]">
+          <span class="w-16 h-16 md:w-[72px] md:h-[72px] rounded-full border-2 bg-[#1b1917] flex items-center justify-center" style={`border-color:${tintHex}`}>
+            <span class="font-editorial text-[28px] text-[#ede8e2]">{authorNames[0]?.charAt(0) ?? "A"}</span>
+          </span>
+          <div>
+            <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7f7871]">Written by</div>
+            <a href={`/people/${primaryAuthorSlug}/`} class="block font-editorial text-[26px] leading-tight text-[#ede8e2] hover:text-white transition-colors mt-1">
+              {authorNames[0]}
+            </a>
+            {article.byline_role && (
+              <p class="text-[14px] text-[#7f7871] mt-1 leading-relaxed">{article.byline_role}</p>
+            )}
+            <div class="flex items-center gap-3 mt-3">
+              <a href={`/people/${primaryAuthorSlug}/`} class="text-[13px] text-[#b9b2aa] hover:text-white transition-colors">
+                View all articles →
               </a>
-              {article.byline_role && (
-                <p class="text-[13px] text-[#777] mt-0.5">{article.byline_role}</p>
-              )}
-              <div class="flex items-center gap-3 mt-2">
-                <a href={`/people/${primaryAuthorSlug}/`} class="text-[12px] text-[#ff6b4a] inline-block hover:text-white transition-colors">
-                  View all articles →
+              {primaryAuthorLinkedIn && (
+                <a href={primaryAuthorLinkedIn} target="_blank" rel="noopener"
+                  aria-label={`${authorNames[0]} on LinkedIn`}
+                  title={`${authorNames[0]} on LinkedIn`}
+                  class="inline-flex items-center justify-center w-8 h-8 rounded-full border border-[#2a2622] text-[#7f7871] hover:text-white hover:border-[#4a433d] transition-colors">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.063 2.063 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
+                  </svg>
                 </a>
-                {primaryAuthorLinkedIn && (
-                  <a href={primaryAuthorLinkedIn} target="_blank" rel="noopener"
-                    aria-label={`${authorNames[0]} on LinkedIn`}
-                    title={`${authorNames[0]} on LinkedIn`}
-                    class="inline-flex items-center justify-center w-7 h-7 rounded-md bg-[#0a66c2] text-white hover:bg-[#0a5aaa] transition-colors">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                      <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.063 2.063 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
-                    </svg>
-                  </a>
-                )}
-              </div>
+              )}
             </div>
           </div>
         </div>
@@ -409,107 +432,149 @@ const bcJsonLd = {
       </div>
 
       {/* ════ RIGHT COLUMN: sidebar (desktop) ════
-          top-[96px] clears the scrolled (compacted) nav at 80px with an
-          8px buffer; matches the sticky-element behaviour as the user
-          scrolls past the expanded-nav state. */}
+          top-[96px] clears the scrolled (compacted) nav. */}
       <aside class="hidden lg:block">
-        <div class="sticky top-[96px] space-y-6">
-
-          {/* Article list: top 3 related + top 3 most viewed, no title */}
-          {sidebarArticles.length > 0 && (
-            <div>
-              {sidebarArticles.map((r) => (
-                <StoryCard article={r} size="compact" />
-              ))}
-            </div>
-          )}
-
-          {/* Substack subscribe — below articles. Input uses 16px to avoid
-              iOS Safari focus-zoom on the iPad portrait edge of the lg
-              breakpoint. */}
-          <div class="p-5 rounded-xl border border-[#ff6b4a]/10 bg-[#ff6b4a]/[0.03]">
-            <h3 class="text-[13px] font-bold text-white mb-1.5">Product Impact Newsletter</h3>
-            <p class="text-[12px] text-[#888] mb-3 leading-relaxed">AI product strategy delivered weekly. Free.</p>
-            <form id="sidebar-substack-form" class="flex items-stretch gap-0">
-              <input type="email" id="sidebar-substack-email" placeholder="Your email..." required
-                class="flex-1 min-w-0 px-3 py-2 bg-[#111] border border-[#222] rounded-l-lg text-[16px] text-white placeholder:text-[#555] focus:outline-none focus:border-[#ff6b4a] transition-colors" />
-              <button type="submit" class="px-4 py-2 bg-[#ff6b4a] text-white text-[13px] font-bold rounded-r-lg hover:bg-[#ff8566] transition-colors shrink-0">Go</button>
-            </form>
-          </div>
-
-          {/* Back to news */}
-          <a href="/news/" class="text-[12px] text-[#555] hover:text-[#ff6b4a] transition-colors block">
-            ← All articles
-          </a>
+        <div class="sticky top-[96px] space-y-7">
+          <ArticleSideList label="Related" items={topRelated} />
+          <ArticleSideList label="Most read" items={topViewed} start={topRelated.length + 1} />
+          <ArticleNewsletterCard formId="sidebar-substack-form" emailId="sidebar-substack-email" />
+          <a href="/news/" class="text-[12px] text-[#7f7871] hover:text-white transition-colors block">← All articles</a>
         </div>
       </aside>
     </div>
 
-    {/* ── Latest podcast episodes ── */}
-    {latestEpisodes.length > 0 && (
-      <section class="mt-12 pt-8 border-t border-[#1a1a1a]">
-        <div class="flex items-center justify-between mb-5">
-          <h2 class="text-[18px] font-extrabold text-white">Latest Episodes <span class="text-[#ff6b4a]">&#8250;</span></h2>
-          <a href="/podcast/" class="text-[12px] text-[#666] hover:text-white transition-colors">All episodes</a>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-          {latestEpisodes.map((ep) => {
-            const epLabel = ep.episodeNumber ? `EP ${ep.episodeNumber}` : "";
-            const date = ep.pubDate ?? "";
-            return (
-              <a href={ep.link || "/podcast/"} target="_blank" rel="noopener" class="group block rounded-xl overflow-hidden border border-[#161616] hover:border-[#282828] transition-all bg-[#0c0c0c]">
-                <div class="relative aspect-square overflow-hidden">
-                  {ep.imageUrl ? (
-                    <img src={ep.imageUrl} alt={ep.title} class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" loading="lazy" />
-                  ) : (
-                    <div class="w-full h-full bg-[#111] flex items-center justify-center"><span class="text-[28px]">🎙</span></div>
-                  )}
-                  <div class="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                    <div class="w-10 h-10 rounded-full bg-white/90 flex items-center justify-center shadow-xl">
-                      <svg class="w-4 h-4 text-black ml-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-                    </div>
-                  </div>
-                  {epLabel && <div class="absolute bottom-1.5 left-1.5 text-[9px] font-bold text-white bg-black/60 backdrop-blur-sm px-1.5 py-0.5 rounded">{epLabel}</div>}
-                </div>
-                <div class="p-2.5">
-                  <h3 class="text-[12px] font-semibold text-[#ccc] group-hover:text-white leading-snug line-clamp-2 mb-1 transition-colors">{ep.title}</h3>
-                  <div class="text-[10px] text-[#555]">{date}</div>
-                </div>
-              </a>
-            );
-          })}
-        </div>
-      </section>
-    )}
+    {/* ── Up next in this theme ── */}
+    {upNext && (() => {
+      const nTheme = upNext.themes?.[0];
+      const nTint = themeRingColor(nTheme);
+      return (
+        <a href={`/news/${upNext.slug}/`} class="group mt-14 grid grid-cols-1 md:grid-cols-[1.3fr_1fr] rounded-[18px] border border-[#24211e] overflow-hidden hover:border-[#3a3430] transition-colors">
+          <div class="relative min-h-[200px] md:min-h-[300px] bg-[#151413] overflow-hidden">
+            {upNext.hero_image_url ? (
+              <img src={upNext.hero_image_url} alt={upNext.hero_image_alt ?? upNext.title} class="absolute inset-0 w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500" loading="lazy" decoding="async" width="800" height="450" />
+            ) : (
+              <RingArt variant="cover" seed={upNext.slug} tint={nTint} calm class="absolute inset-0 w-full h-full scale-[1.3]" />
+            )}
+            {upNext.hero_image_url && (
+              <RingArt variant="corner" seed={upNext.slug} tint={nTint} class="absolute right-0 bottom-0 w-[36%] max-w-[260px] h-auto" />
+            )}
+          </div>
+          <div class="p-6 md:p-9 flex flex-col justify-center">
+            <div class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em]" style={`color:${ringTextHex(nTint)}`}>
+              <RingArt variant="mini" tint={nTint} class="w-3 h-3" />{upNextLabel}
+            </div>
+            <h2 class="font-editorial text-[30px] md:text-[38px] leading-[1.05] text-[#ede8e2] group-hover:text-white transition-colors mt-3">{upNext.title}</h2>
+            {upNext.subtitle && <p class="text-[14px] text-[#7f7871] leading-relaxed mt-3 line-clamp-3">{upNext.subtitle}</p>}
+            <div class="text-[12px] text-[#7f7871] mt-4">
+              <span class="text-[#b9b2aa] font-medium">{authorDisplayName(upNext.author_slugs?.[0] ?? "")}</span>
+              {upNext.read_time_minutes ? ` · ${upNext.read_time_minutes} min read` : ""}
+            </div>
+          </div>
+        </a>
+      );
+    })()}
 
-    {/* ── Mobile article list (below article body) ── */}
-    {sidebarArticles.length > 0 && (
-      <section class="lg:hidden mt-12 pt-8 border-t border-[#1a1a1a] max-w-[760px] mx-auto">
-        <div class="space-y-1">
-          {sidebarArticles.map((r) => (
-            <StoryCard article={r} size="compact" />
+    {/* ── Latest podcast episodes (real cover art) ── */}
+    {latestEpisodes.length > 0 && (
+      <section class="mt-14">
+        <div class="flex items-center justify-between mb-6">
+          <h2 class="font-editorial text-[30px] md:text-[32px] text-[#ede8e2] flex items-center gap-3">
+            <RingArt variant="glyph" seed="article-episodes" tint="red" class="w-[26px] h-[26px]" />Latest episodes
+          </h2>
+          <a href="/podcast/" class="text-[12px] text-[#7f7871] hover:text-white transition-colors">All episodes →</a>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-8">
+          {latestEpisodes.map((ep) => (
+            <a href={ep.link || "/podcast/"} target="_blank" rel="noopener" class="group block">
+              <div class="relative aspect-square overflow-hidden rounded-md bg-[#151413]">
+                {ep.imageUrl ? (
+                  <img src={ep.imageUrl} alt={ep.title} class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" loading="lazy" decoding="async" width="400" height="400" />
+                ) : (
+                  <RingArt variant="record" seed={ep.guid || ep.title} class="w-full h-full" />
+                )}
+                <span class="absolute left-3 bottom-3 w-10 h-10 rounded-full bg-[#ede8e2] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                  <svg class="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="#0c0b0a" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>
+                </span>
+              </div>
+              <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7f7871] mt-3">
+                {ep.episodeNumber ? `Ep. ${ep.episodeNumber}` : "Episode"}{ep.duration ? ` · ${ep.duration}` : ""}
+              </div>
+              <h3 class="font-editorial text-[19px] md:text-[21px] leading-[1.15] text-[#ede8e2] group-hover:text-white transition-colors mt-1 line-clamp-3">{ep.title}</h3>
+            </a>
           ))}
         </div>
       </section>
     )}
 
-    {/* ── Mobile Substack subscribe (mirrors desktop sidebar) ── */}
+    {/* ── Mobile: related + most read, then newsletter ── */}
+    {sidebarArticles.length > 0 && (
+      <section class="lg:hidden mt-12 pt-6 border-t border-[#24211e] max-w-[760px] mx-auto space-y-6">
+        <ArticleSideList label="Related" items={topRelated} />
+        <ArticleSideList label="Most read" items={topViewed} start={topRelated.length + 1} />
+      </section>
+    )}
     <section class="lg:hidden mt-10 max-w-[760px] mx-auto">
-      <div class="p-5 rounded-xl border border-[#ff6b4a]/10 bg-[#ff6b4a]/[0.03]">
-        <h3 class="text-[14px] font-bold text-white mb-1.5">Product Impact Newsletter</h3>
-        <p class="text-[13px] text-[#888] mb-3 leading-relaxed">AI product strategy delivered weekly. Free.</p>
-        <form id="mobile-substack-form" class="flex items-stretch gap-0">
-          <input type="email" id="mobile-substack-email" placeholder="Your email..." required
-            class="flex-1 min-w-0 px-3 py-2.5 bg-[#111] border border-[#222] rounded-l-lg text-[16px] text-white placeholder:text-[#555] focus:outline-none focus:border-[#ff6b4a] transition-colors" />
-          <button type="submit" class="px-4 py-2.5 bg-[#ff6b4a] text-white text-[14px] font-bold rounded-r-lg hover:bg-[#ff8566] transition-colors shrink-0">Subscribe</button>
-        </form>
-      </div>
+      <ArticleNewsletterCard formId="mobile-substack-form" emailId="mobile-substack-email" />
     </section>
 
   </main>
 
   <Footer />
 </BaseLayout>
+
+<style is:global>
+  /* Article page (v3): serif headings in the body, theme-tinted links,
+     list markers and table rules. --t is set on <main> from the theme. */
+  .art-v3 .article-prose h2 {
+    font-family: "Instrument Serif", ui-serif, Georgia, serif;
+    font-weight: 400;
+    font-size: 38px;
+    line-height: 1.08;
+    letter-spacing: -0.01em;
+    margin: 52px 0 14px;
+  }
+  .art-v3 .article-prose h3 {
+    font-family: "Instrument Serif", ui-serif, Georgia, serif;
+    font-weight: 400;
+    font-size: 28px;
+    line-height: 1.12;
+    letter-spacing: -0.005em;
+  }
+  @media (max-width: 639px) {
+    .art-v3 .article-prose h2 { font-size: 31px; line-height: 1.1; margin-top: 40px; }
+    .art-v3 .article-prose h3 { font-size: 24px; line-height: 1.12; }
+  }
+  .art-v3 .article-prose a {
+    color: #ede8e2;
+    text-decoration-color: color-mix(in srgb, var(--t) 60%, transparent);
+    text-decoration-thickness: 1.5px;
+  }
+  .art-v3 .article-prose a:hover { color: #fff; text-decoration-color: var(--t); }
+  .art-v3 .article-prose ul { list-style: disc; }
+  .art-v3 .article-prose ol { list-style: decimal; }
+  .art-v3 .article-prose ul li::marker,
+  .art-v3 .article-prose ol li::marker { color: var(--t); }
+  .art-v3 .article-prose table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+    margin: 28px 0 32px;
+  }
+  .art-v3 .article-prose th,
+  .art-v3 .article-prose td {
+    padding: 10px 16px 10px 0;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid #24211e;
+    line-height: 1.5;
+  }
+  .art-v3 .article-prose th {
+    color: #ede8e2;
+    font-weight: 600;
+    border-bottom: 2px solid var(--t);
+  }
+</style>
 
 <script is:inline>
 (function() {
@@ -522,6 +587,17 @@ const bcJsonLd = {
         setTimeout(function() {
           copyBtn.innerHTML = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>';
         }, 2000);
+      });
+    });
+  }
+  var copyBottom = document.getElementById('copy-link-bottom');
+  if (copyBottom) {
+    copyBottom.addEventListener('click', function() {
+      navigator.clipboard.writeText(window.location.href).then(function() {
+        var label = copyBottom.querySelector('span');
+        if (!label) return;
+        label.textContent = 'Copied';
+        setTimeout(function() { label.textContent = 'Copy link'; }, 2000);
       });
     });
   }

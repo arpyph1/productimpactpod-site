@@ -136,7 +136,7 @@ export default function SettingsScreen({ supabase }: Props) {
         <h3 className="text-[16px] font-bold text-white mb-4">Site Identity</h3>
         <div className="space-y-4">
           <Field label="Site Name" value={settings.site_name?.name ?? "Product Impact"} onChange={(v) => saveSetting("site_name", { name: v })} />
-          <Field label="Tagline" value={settings.site_tagline?.tagline ?? "AI product impact — news, releases, and case studies."} onChange={(v) => saveSetting("site_tagline", { tagline: v })} />
+          <Field label="Tagline" value={settings.site_tagline?.tagline ?? "AI Strategy News & Career Growth for Product Teams"} onChange={(v) => saveSetting("site_tagline", { tagline: v })} />
         </div>
       </section>
 
