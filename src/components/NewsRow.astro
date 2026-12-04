@@ -1,0 +1,40 @@
+---
+// Compact story row for news listings: theme-coloured numeral, kicker,
+// serif headline, byline, thumbnail.
+import EntityHeadline from "@components/EntityHeadline.astro";
+import RingArt from "@components/RingArt.astro";
+import { formatLabel, authorDisplayName, type ArticleSummary } from "@lib/supabase";
+import { themeRingColor, ringHex, ringTextHex, THEME_SHORT } from "@lib/rings";
+import { timeAgo } from "@lib/utils";
+
+interface Props {
+  article: ArticleSummary;
+  n: number;
+}
+
+const { article: a, n } = Astro.props;
+const theme = a.themes?.[0];
+const tint = themeRingColor(theme);
+const entities = [...(a.people ?? []), ...(a.organizations ?? []), ...(a.products ?? [])];
+const kicker = (theme && THEME_SHORT[theme]) || formatLabel(a.format);
+---
+
+<a href={`/news/${a.slug}/`} class="group grid grid-cols-[34px_1fr_auto] md:grid-cols-[46px_1fr_auto] gap-3 md:gap-4 py-5 border-b border-[#1b1917] items-start">
+  <span class="font-editorial text-[26px] md:text-[32px] leading-[0.95] tabular-nums" style={`color:${ringHex(tint)}`}>{n}</span>
+  <div class="min-w-0">
+    <span class="block text-[11px] font-semibold uppercase tracking-[0.14em]" style={`color:${ringTextHex(tint)}`}>{kicker}</span>
+    <EntityHeadline title={a.title} entities={entities} tag="h3" accent={ringTextHex(tint)} autoPick={false}
+      class="font-editorial text-[21px] md:text-[25px] leading-[1.12] text-[#ede8e2] mt-1.5 group-hover:text-white transition-colors" />
+    {a.subtitle && <p class="hidden md:block text-[14px] text-[#7f7871] leading-relaxed mt-1.5 line-clamp-2 max-w-[620px]">{a.subtitle}</p>}
+    <div class="text-[12px] text-[#7f7871] mt-2">
+      <span class="text-[#b9b2aa]">{authorDisplayName(a.author_slugs?.[0] ?? "")}</span> · {formatLabel(a.format)} · {timeAgo(a.publish_date)}
+    </div>
+  </div>
+  <div class="relative w-[72px] h-[72px] md:w-[112px] md:h-[84px] overflow-hidden rounded-sm bg-[#151413] shrink-0">
+    {a.hero_image_url ? (
+      <img src={a.hero_image_url} alt={a.hero_image_alt ?? a.title} class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500" loading="lazy" decoding="async" width="224" height="168" />
+    ) : (
+      <RingArt variant="cover" seed={a.slug} tint={tint} calm class="absolute inset-0 w-full h-full scale-[1.5]" />
+    )}
+  </div>
+</a>

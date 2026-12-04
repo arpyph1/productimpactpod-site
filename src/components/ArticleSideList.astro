@@ -1,0 +1,33 @@
+---
+// Numbered story list for the article sidebar (related / most read):
+// serif titles, numerals in each story's theme colour.
+import { formatLabel, type ArticleSummary } from "@lib/supabase";
+import { themeRingColor, ringHex, THEME_SHORT } from "@lib/rings";
+
+interface Props {
+  label: string;
+  items: ArticleSummary[];
+  /** Number shown on the first item. */
+  start?: number;
+}
+
+const { label, items, start = 1 } = Astro.props;
+---
+
+{items.length > 0 && (
+  <div>
+    <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7f7871] mb-1">{label}</div>
+    {items.map((a, i) => {
+      const theme = a.themes?.[0];
+      return (
+        <a href={`/news/${a.slug}/`} class={`group grid grid-cols-[30px_1fr] py-3.5 ${i ? "border-t border-[#24211e]" : ""}`}>
+          <span class="font-editorial text-[27px] leading-[0.95] tabular-nums" style={`color:${ringHex(themeRingColor(theme))}`}>{start + i}</span>
+          <span>
+            <span class="block font-editorial text-[20px] leading-[1.16] text-[#ede8e2] group-hover:text-white transition-colors">{a.title}</span>
+            <span class="block text-[12px] text-[#7f7871] mt-1.5">{(theme && THEME_SHORT[theme]) || formatLabel(a.format)}{a.read_time_minutes ? ` · ${a.read_time_minutes} min` : ""}</span>
+          </span>
+        </a>
+      );
+    })}
+  </div>
+)}
