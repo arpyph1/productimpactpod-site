@@ -5,6 +5,7 @@ import Footer from "@components/Footer.astro";
 import EntityHeadline from "@components/EntityHeadline.astro";
 import RingArt from "@components/RingArt.astro";
 import HomeStoryCard from "@components/HomeStoryCard.astro";
+import HomeListItem from "@components/HomeListItem.astro";
 import {
   getAllArticles,
   formatLabel, authorDisplayName, getSiteSetting, getActiveSponsors, getAllEpisodes,
@@ -62,6 +63,11 @@ if (needsEngagement) {
 }
 
 
+// Small partner slot (lead section) shows the house ad; the large vertical
+// slot beside "Latest" rotates the uploaded banner/video display ads.
+const bannerAds = adPool.filter((a): a is ImageAd => a.type === "image");
+const houseAd = adPool.find((a): a is HouseAd => a.type === "house");
+
 // Lead story + four top stories: admin-flagged lead stories first, then newest.
 const leadStories = articles.filter((a) => a.is_lead_story);
 const leadPool = [...leadStories, ...articles.filter((a) => !a.is_lead_story)];
@@ -72,7 +78,7 @@ const topStories = heroShown ? leadPool.slice(1, 5) : [];
 // Running exclusion set — prevents the same article appearing in multiple sections.
 const shownSlugs = new Set<string>([leadArticle, ...topStories].filter(Boolean).map((a) => a!.slug));
 
-const latestArticles = articles.filter((a) => !shownSlugs.has(a.slug)).slice(0, 4);
+const latestArticles = articles.filter((a) => !shownSlugs.has(a.slug)).slice(0, 5);
 latestArticles.forEach((a) => shownSlugs.add(a.slug));
 
 function filterArticlesExcluding(sectionId: string): typeof articles {
@@ -288,11 +294,21 @@ const jsonLd = {
                 The podcast{heroEpisode.episodeNumber ? ` · Ep. ${heroEpisode.episodeNumber}` : ""}
               </div>
               <a {...episodeAttrs(heroEpisode)} class="ep-modal-trigger group block text-left w-full">
-                <div class="relative w-[220px] max-w-full aspect-square mt-4 mb-4">
-                  <RingArt variant="record" seed={heroEpisode.guid || heroEpisode.title} class="hv3-spin w-full h-full" />
-                  <span class="absolute inset-0 m-auto w-14 h-14 rounded-full bg-[#ede8e2] flex items-center justify-center shadow-[0_0_0_6px_rgba(12,11,10,0.9)] group-hover:scale-105 transition-transform">
-                    <svg class="w-5 h-5 ml-0.5" viewBox="0 0 24 24" fill="#0c0b0a" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>
-                  </span>
+                <div class="relative w-[236px] max-w-full mt-4 mb-5">
+                  {/* Record sliding out of its sleeve: the cover is the sleeve. */}
+                  <div class="absolute top-[6%] right-0 w-[88%] aspect-square translate-x-[18%] group-hover:translate-x-[24%] transition-transform duration-500">
+                    <RingArt variant="record" seed={heroEpisode.guid || heroEpisode.title} class="hv3-spin w-full h-full" />
+                  </div>
+                  <div class="relative w-[80%] aspect-square rounded-md overflow-hidden bg-[#151413] shadow-[8px_8px_24px_rgba(0,0,0,0.6)]">
+                    {heroEpisode.imageUrl ? (
+                      <img src={heroEpisode.imageUrl} alt={heroEpisode.title} class="w-full h-full object-cover" loading="lazy" decoding="async" width="400" height="400" />
+                    ) : (
+                      <RingArt variant="cover" seed={heroEpisode.guid || heroEpisode.title} tint="red" class="w-full h-full" />
+                    )}
+                    <span class="absolute left-3 bottom-3 w-11 h-11 rounded-full bg-[#ede8e2] flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform">
+                      <svg class="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="#0c0b0a" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>
+                    </span>
+                  </div>
                 </div>
                 <h3 class="font-editorial text-[25px] leading-[1.12] text-[#ede8e2] group-hover:text-white transition-colors">{heroEpisode.title}</h3>
               </a>
@@ -305,44 +321,20 @@ const jsonLd = {
             </div>
           )}
 
-          {/* Partner / display ad slot — every active ad renders; the script
-              shows one at random per page view. */}
-          {adPool.length > 0 && (
-            <div class="mt-7 pt-6 border-t border-[#24211e]" id="home-ad-slot">
-              {adPool.map((ad, i) => ad.type === "image" ? (
-                <a href={ad.link_url} target="_blank" rel="noopener sponsored" data-ad-item class={`block max-w-[320px]${i === 0 ? "" : " hidden"}`}>
-                  <span class="block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#5a544f] mb-3">Advertisement</span>
-                  {ad.media_type === "video" ? (
-                    <video src={ad.image_url} autoplay muted loop playsinline class="w-full h-auto rounded-md" />
-                  ) : (
-                    <img src={ad.image_url} alt={ad.name} class="w-full h-auto rounded-md" loading="lazy" />
-                  )}
-                </a>
-              ) : (
-                <a href={ad.link_url} target="_blank" rel="noopener" data-ad-item class={`group block${i === 0 ? "" : " hidden"}`}>
-                  <span class="block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#5a544f] mb-3">{ad.eyebrow || "Partner"}</span>
-                  <div class="flex gap-3.5 items-start">
-                    {ad.logo_url && (
-                      <img src={normalizeImageUrl(ad.logo_url)} alt="" class="w-12 h-12 object-contain rounded-md bg-[#151413] p-1 shrink-0" loading="lazy" />
-                    )}
-                    <div>
-                      <p class="text-[14px] font-semibold text-[#ede8e2] leading-snug">{ad.headline}</p>
-                      {ad.body && <p class="text-[12px] text-[#7f7871] leading-relaxed mt-1.5">{ad.body}</p>}
-                      <span class="inline-block text-[12px] text-[#b9b2aa] group-hover:text-white mt-2 transition-colors">{ad.link_text || "Learn more"} →</span>
-                    </div>
-                  </div>
-                </a>
-              ))}
-            </div>
-          )}
-          {adPool.length > 1 && (
-            <script is:inline>
-              (function () {
-                var items = document.querySelectorAll('#home-ad-slot [data-ad-item]');
-                var pick = Math.floor(Math.random() * items.length);
-                for (var i = 0; i < items.length; i++) items[i].classList.toggle('hidden', i !== pick);
-              })();
-            </script>
+          {houseAd && (
+            <a href={houseAd.link_url} target="_blank" rel="noopener" class="group block mt-7 pt-6 border-t border-[#24211e]">
+              <span class="block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#5a544f] mb-3">{houseAd.eyebrow || "Partner"}</span>
+              <div class="flex gap-3.5 items-start">
+                {houseAd.logo_url && (
+                  <img src={normalizeImageUrl(houseAd.logo_url)} alt="" class="w-12 h-12 object-contain rounded-md bg-[#151413] p-1 shrink-0" loading="lazy" />
+                )}
+                <div>
+                  <p class="text-[14px] font-semibold text-[#ede8e2] leading-snug">{houseAd.headline}</p>
+                  {houseAd.body && <p class="text-[12px] text-[#7f7871] leading-relaxed mt-1.5">{houseAd.body}</p>}
+                  <span class="inline-block text-[12px] text-[#b9b2aa] group-hover:text-white mt-2 transition-colors">{houseAd.link_text || "Learn more"} →</span>
+                </div>
+              </div>
+            </a>
           )}
         </aside>
       </section>
@@ -356,13 +348,41 @@ const jsonLd = {
         <RingArt variant="stripe" seed="home-latest" height={5} class="block w-full h-[5px]" />
         <div class="max-w-[1200px] mx-auto px-4 md:px-6 pt-7 pb-12">
           <div class="flex items-center justify-between mb-6">
-            <h2 class="font-editorial text-[32px] text-[#ede8e2] flex items-center gap-3">
-              <RingArt variant="glyph" seed="latest" tint="orange" class="w-[26px] h-[26px]" />Latest
+            <h2 class="font-editorial text-[26px] md:text-[32px] leading-[1.05] text-[#ede8e2] flex items-center gap-2.5 md:gap-3">
+              <RingArt variant="glyph" seed="latest" tint="orange" class="w-[22px] h-[22px] md:w-[26px] md:h-[26px] shrink-0" />Latest
             </h2>
-            <a href="/news/" class="text-[12px] text-[#7f7871] hover:text-white transition-colors">All stories →</a>
+            <a href="/news/" class="text-[12px] text-[#7f7871] hover:text-white transition-colors whitespace-nowrap shrink-0">All stories →</a>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-            {latestArticles.map((a) => <HomeStoryCard article={a} />)}
+          <div class={`grid grid-cols-1 gap-10 ${bannerAds.length ? "lg:grid-cols-[1fr_300px]" : ""}`}>
+            <div class={bannerAds.length ? "" : "max-w-[860px]"}>
+              {latestArticles.map((a, i) => <HomeListItem article={a} first={i === 0} />)}
+            </div>
+            {bannerAds.length > 0 && (
+              <aside>
+                {/* Large vertical display ad — one banner/video shown per visit. */}
+                <div class="lg:sticky lg:top-[96px] max-w-[320px] mx-auto lg:mx-0" id="home-banner-slot">
+                  <span class="block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#5a544f] mb-3">Advertisement</span>
+                  {bannerAds.map((ad, i) => (
+                    <a href={ad.link_url} target="_blank" rel="noopener sponsored" data-ad-item class={`block${i === 0 ? "" : " hidden"}`}>
+                      {ad.media_type === "video" ? (
+                        <video src={ad.image_url} autoplay muted loop playsinline class="w-full h-auto rounded-md" />
+                      ) : (
+                        <img src={ad.image_url} alt={ad.name} class="w-full h-auto rounded-md" loading="lazy" />
+                      )}
+                    </a>
+                  ))}
+                  {bannerAds.length > 1 && (
+                    <script is:inline>
+                      (function () {
+                        var items = document.querySelectorAll('#home-banner-slot [data-ad-item]');
+                        var pick = Math.floor(Math.random() * items.length);
+                        for (var i = 0; i < items.length; i++) items[i].classList.toggle('hidden', i !== pick);
+                      })();
+                    </script>
+                  )}
+                </div>
+              </aside>
+            )}
           </div>
         </div>
       </section>
@@ -372,7 +392,7 @@ const jsonLd = {
     <section class="border-y border-[#24211e]">
       <div class="max-w-[1200px] mx-auto px-4 md:px-6 py-5">
         <form id="substack-form-inline" class="flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-5">
-          <p class="font-editorial text-[20px] text-[#ede8e2] shrink-0">Get the week in AI product, every Thursday.</p>
+          <p class="font-editorial text-[20px] text-[#ede8e2] shrink-0">AI Strategy News for Product Teams — our Substack newsletter.</p>
           <div class="flex items-center w-full sm:max-w-sm rounded-full border border-[#3a3430] bg-[#0c0b0a] pl-4 pr-1 py-1 focus-within:border-[#7f7871] transition-colors">
             <input type="email" id="substack-email-inline" placeholder="you@company.com" required
               class="flex-1 min-w-0 bg-transparent text-[14px] text-white placeholder:text-[#5a544f] focus:outline-none py-1.5" />
@@ -389,8 +409,8 @@ const jsonLd = {
       <section class="max-w-[1200px] mx-auto px-4 md:px-6 pt-10 pb-12">
         <div class="flex items-end justify-between mb-6 gap-4">
           <div>
-            <h2 class="font-editorial text-[32px] text-[#ede8e2] flex items-center gap-3">
-              <RingArt variant="glyph" seed="podcast" tint="red" class="w-[26px] h-[26px]" />From the podcast
+            <h2 class="font-editorial text-[26px] md:text-[32px] leading-[1.05] text-[#ede8e2] flex items-center gap-2.5 md:gap-3">
+              <RingArt variant="glyph" seed="podcast" tint="red" class="w-[22px] h-[22px] md:w-[26px] md:h-[26px] shrink-0" />From the podcast
             </h2>
             <p class="text-[13px] text-[#7f7871] mt-1">Prove impact. Improve impact. Scale impact.</p>
           </div>
@@ -407,7 +427,15 @@ const jsonLd = {
             return (
               <a {...episodeAttrs(ep)} class="ep-modal-trigger group block text-left w-full">
                 <div class="relative aspect-square rounded-md overflow-hidden bg-[#050404]">
-                  <RingArt variant="cover" seed={ep.guid || ep.title} tint={tint} class="w-full h-full group-hover:rotate-[20deg] transition-transform duration-700" />
+                  {ep.imageUrl ? (
+                    <img src={ep.imageUrl} alt={ep.title} class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" loading="lazy" decoding="async" width="300" height="300" />
+                  ) : (
+                    <RingArt variant="cover" seed={ep.guid || ep.title} tint={tint} class="w-full h-full" />
+                  )}
+                  <RingArt variant="corner" seed={ep.guid || ep.title} tint={tint} class="absolute right-0 bottom-0 w-[42%] h-auto" />
+                  <span class="absolute left-2.5 bottom-2.5 w-9 h-9 rounded-full bg-[#ede8e2]/95 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                    <svg class="w-3.5 h-3.5 ml-0.5" viewBox="0 0 24 24" fill="#0c0b0a" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>
+                  </span>
                 </div>
                 <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7f7871] mt-3">
                   {ep.episodeNumber ? `Ep. ${ep.episodeNumber}` : "Episode"}{ep.duration ? ` · ${ep.duration}` : ""}
@@ -429,11 +457,11 @@ const jsonLd = {
       { show: sectionEnabled("evergreen") && evergreenArticles.length > 0, label: evergreenLabel, items: evergreenArticles, tint: "yellow" as const, seed: "evergreen" },
     ].filter((r) => r.show).map((row) => (
       <section class="max-w-[1200px] mx-auto px-4 md:px-6 pt-8 pb-12 border-t border-[#24211e]">
-        <div class="flex items-center justify-between mb-6">
-          <h2 class="font-editorial text-[32px] text-[#ede8e2] flex items-center gap-3">
-            <RingArt variant="glyph" seed={row.seed} tint={row.tint} class="w-[26px] h-[26px]" />{row.label}
+        <div class="flex items-center justify-between gap-4 mb-6">
+          <h2 class="font-editorial text-[26px] md:text-[32px] leading-[1.05] text-[#ede8e2] flex items-center gap-2.5 md:gap-3">
+            <RingArt variant="glyph" seed={row.seed} tint={row.tint} class="w-[22px] h-[22px] md:w-[26px] md:h-[26px] shrink-0" />{row.label}
           </h2>
-          <a href="/news/" class="text-[12px] text-[#7f7871] hover:text-white transition-colors">All stories →</a>
+          <a href="/news/" class="text-[12px] text-[#7f7871] hover:text-white transition-colors whitespace-nowrap shrink-0">All stories →</a>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
           {row.items.map((a: any) => <HomeStoryCard article={a} meta="author" />)}
@@ -446,8 +474,8 @@ const jsonLd = {
         ══════════════════════════════════════════════════════════════ */}
     {sectionEnabled("resources", "show_resources") && (
       <section class="max-w-[1200px] mx-auto px-4 md:px-6 pt-8 pb-12 border-t border-[#24211e]">
-        <h2 class="font-editorial text-[32px] text-[#ede8e2] flex items-center gap-3 mb-6">
-          <RingArt variant="glyph" seed="resources" tint="sky" class="w-[26px] h-[26px]" />AI Strategy Resources
+        <h2 class="font-editorial text-[26px] md:text-[32px] leading-[1.05] text-[#ede8e2] flex items-center gap-2.5 md:gap-3 mb-6">
+          <RingArt variant="glyph" seed="resources" tint="sky" class="w-[22px] h-[22px] md:w-[26px] md:h-[26px] shrink-0" />AI Strategy Resources
         </h2>
         <div class="flex gap-5 overflow-x-auto pb-2 snap-x snap-mandatory scrollbar-hide -mx-4 px-4 md:mx-0 md:px-0" id="resources-carousel">
           {RESOURCES.map((r) => (
@@ -469,34 +497,37 @@ const jsonLd = {
         ══════════════════════════════════════════════════════════════ */}
     {sectionEnabled("newsletter", "show_newsletter") && (
       <section class="max-w-[1200px] mx-auto px-4 md:px-6 pb-12">
-        <div class="relative overflow-hidden rounded-[20px] border border-[#24211e] bg-[#100e0d] px-6 py-10 md:px-12 md:py-12">
-          <img src="/brand/rings.webp" alt="" aria-hidden="true" width="640" height="640" loading="lazy"
-            class="hv3-spin-slow pointer-events-none absolute w-[360px] h-[360px] -right-[150px] -bottom-[150px] md:w-[520px] md:h-[520px] md:-right-[140px] md:top-1/2 md:bottom-auto md:-translate-y-1/2 opacity-60 md:opacity-95" />
-          <div class="relative max-w-[480px]">
-            <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#ecc94e]">The Thursday briefing</div>
-            <h2 class="font-editorial text-[38px] md:text-[46px] leading-[1.02] text-[#ede8e2] mt-3">
-              One email.<br /><em class="text-[#f39e4f]">The week in AI product.</em>
-            </h2>
-            <p class="text-[14px] text-[#7f7871] leading-relaxed mt-3">AI product news, frameworks, and original analysis, delivered weekly on Substack.</p>
-            <form id="substack-form" class="flex items-center mt-6 rounded-full border border-[#3a3430] bg-[#0c0b0a] pl-4 pr-1 py-1 focus-within:border-[#7f7871] transition-colors">
-              <input type="email" id="substack-email" placeholder="you@company.com" required
-                class="flex-1 min-w-0 bg-transparent text-[15px] text-white placeholder:text-[#5a544f] focus:outline-none py-2" />
-              <button type="submit" class="px-5 py-2.5 rounded-full bg-[#ecc94e] text-[#14110f] text-[13px] font-semibold hover:brightness-105 transition shrink-0">Subscribe</button>
-            </form>
-            <p class="text-[12px] text-[#5a544f] mt-3">Free on <a href="https://productimpactpod.substack.com" target="_blank" rel="noopener" class="text-[#b9b2aa] hover:text-white">Substack</a>. Unsubscribe anytime.</p>
-            {substackEditions.length > 0 && (
-              <div class="mt-8 pt-5 border-t border-[#24211e]">
-                <div class="flex items-center justify-between mb-1">
-                  <span class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7f7871]">Recent editions</span>
-                  <a href="https://productimpactpod.substack.com/archive" target="_blank" rel="noopener" class="text-[12px] text-[#7f7871] hover:text-white">Archive →</a>
-                </div>
-                {substackEditions.map((ed) => (
-                  <a href={ed.link} target="_blank" rel="noopener" class="group flex items-baseline justify-between gap-4 py-2.5 border-b border-[#1b1917]">
-                    <span class="font-editorial text-[18px] leading-snug text-[#ede8e2] group-hover:text-white line-clamp-1">{ed.title}</span>
-                    <span class="text-[11px] text-[#5a544f] shrink-0">{ed.pubDate ? new Date(ed.pubDate).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}</span>
-                  </a>
-                ))}
-              </div>
+        <div class="relative overflow-hidden rounded-[18px] border border-[#24211e] bg-[#100e0d] grid grid-cols-1 lg:grid-cols-[1fr_1.05fr]">
+          <div class="relative overflow-hidden px-6 py-8 md:px-10 md:py-9">
+            <img src="/brand/rings.webp" alt="" aria-hidden="true" width="640" height="640" loading="lazy"
+              class="hv3-spin-slow pointer-events-none absolute w-[180px] h-[180px] -right-[90px] -bottom-[90px] opacity-80" />
+            <div class="relative">
+              <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#ecc94e]">Substack newsletter</div>
+              <h2 class="font-editorial text-[30px] md:text-[38px] leading-[1.05] text-[#ede8e2] mt-2">AI Strategy News for <em class="text-[#f39e4f]">Product Teams</em></h2>
+              <p class="text-[14px] text-[#7f7871] leading-relaxed mt-2 max-w-[420px]">AI product news, frameworks, and original analysis from Product Impact.</p>
+              <form id="substack-form" class="flex items-center mt-5 max-w-[440px] rounded-full border border-[#3a3430] bg-[#0c0b0a] pl-4 pr-1 py-1 focus-within:border-[#7f7871] transition-colors">
+                <input type="email" id="substack-email" placeholder="you@company.com" required
+                  class="flex-1 min-w-0 bg-transparent text-[15px] text-white placeholder:text-[#5a544f] focus:outline-none py-2" />
+                <button type="submit" class="px-5 py-2.5 rounded-full bg-[#ecc94e] text-[#14110f] text-[13px] font-semibold hover:brightness-105 transition shrink-0">Subscribe</button>
+              </form>
+              <p class="text-[12px] text-[#5a544f] mt-2.5">Free on <a href="https://productimpactpod.substack.com" target="_blank" rel="noopener" class="text-[#b9b2aa] hover:text-white">Substack</a>. Unsubscribe anytime.</p>
+            </div>
+          </div>
+          <div class="border-t lg:border-t-0 lg:border-l border-[#24211e] px-6 py-6 md:px-8 md:py-8">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7f7871]">Recent editions</span>
+              <a href="https://productimpactpod.substack.com/archive" target="_blank" rel="noopener" class="text-[12px] text-[#b9b2aa] hover:text-white whitespace-nowrap">All editions →</a>
+            </div>
+            {substackEditions.length > 0 ? substackEditions.map((ed) => (
+              <a href={ed.link} target="_blank" rel="noopener" class="group flex items-center justify-between gap-4 py-3.5 border-b border-[#1b1917] last:border-b-0 -mx-3 px-3 rounded-lg hover:bg-[#171513] transition-colors">
+                <span>
+                  <span class="block font-editorial text-[21px] md:text-[23px] leading-[1.15] text-[#ede8e2] group-hover:text-white">{ed.title}</span>
+                  <span class="block text-[12px] text-[#7f7871] mt-1">{ed.pubDate ? new Date(ed.pubDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : ""}</span>
+                </span>
+                <span class="shrink-0 w-8 h-8 rounded-full border border-[#3a3430] flex items-center justify-center text-[#b9b2aa] group-hover:border-[#ecc94e] group-hover:text-[#ecc94e] transition-colors" aria-hidden="true">↗</span>
+              </a>
+            )) : (
+              <a href="https://productimpactpod.substack.com" target="_blank" rel="noopener" class="block py-3 font-editorial text-[21px] text-[#ede8e2] hover:text-white">Read the newsletter on Substack ↗</a>
             )}
           </div>
         </div>
@@ -512,10 +543,10 @@ const jsonLd = {
         <section class="max-w-[1200px] mx-auto px-4 md:px-6 pt-8 pb-12 border-t border-[#24211e]">
           <div class="max-w-[760px]">
             <div class="flex items-center justify-between mb-3">
-              <h2 class="font-editorial text-[32px] text-[#ede8e2] flex items-center gap-3">
-                <RingArt variant="glyph" seed="vertical2" tint="lavender" class="w-[26px] h-[26px]" />{v2Label}
+              <h2 class="font-editorial text-[26px] md:text-[32px] leading-[1.05] text-[#ede8e2] flex items-center gap-2.5 md:gap-3">
+                <RingArt variant="glyph" seed="vertical2" tint="lavender" class="w-[22px] h-[22px] md:w-[26px] md:h-[26px] shrink-0" />{v2Label}
               </h2>
-              <a href="/news/" class="text-[12px] text-[#7f7871] hover:text-white transition-colors">All stories →</a>
+              <a href="/news/" class="text-[12px] text-[#7f7871] hover:text-white transition-colors whitespace-nowrap shrink-0">All stories →</a>
             </div>
             {vertical2Articles.map((a) => {
               const theme = a.themes?.[0];
@@ -547,9 +578,9 @@ const jsonLd = {
         ══════════════════════════════════════════════════════════════ */}
     {sectionEnabled("themes") && (
       <section class="max-w-[1200px] mx-auto px-4 md:px-6 pt-8 pb-12 border-t border-[#24211e]">
-        <div class="flex items-center justify-between mb-6">
-          <h2 class="font-editorial text-[32px] text-[#ede8e2] flex items-center gap-3">
-            <RingArt variant="glyph" seed="themes" tint="sky" class="w-[26px] h-[26px]" />Themes
+        <div class="flex items-center justify-between gap-4 mb-6">
+          <h2 class="font-editorial text-[26px] md:text-[32px] leading-[1.05] text-[#ede8e2] flex items-center gap-2.5 md:gap-3">
+            <RingArt variant="glyph" seed="themes" tint="sky" class="w-[22px] h-[22px] md:w-[26px] md:h-[26px] shrink-0" />Themes
           </h2>
           <a href="/themes/" class="text-[12px] text-[#7f7871] hover:text-white transition-colors">Browse all →</a>
         </div>
@@ -572,7 +603,7 @@ const jsonLd = {
         ══════════════════════════════════════════════════════════════ */}
     {sectionEnabled("partners", "show_partners") && (
       <section class="max-w-[1200px] mx-auto px-4 md:px-6 pt-8 pb-14 border-t border-[#24211e]">
-        <div class="flex items-center justify-between mb-6">
+        <div class="flex items-center justify-between gap-4 mb-6">
           <h2 class="font-editorial text-[32px] text-[#ede8e2]">Our partners</h2>
           <a href="/partnerships/" class="text-[12px] text-[#7f7871] hover:text-white transition-colors">Sponsorship info →</a>
         </div>
@@ -586,7 +617,7 @@ const jsonLd = {
                 </div>
               ) : (
                 <div class="flex items-center gap-3">
-                  <RingArt variant="glyph" seed={p.name} tint={PARTNER_TINTS[i % PARTNER_TINTS.length]} class="w-[26px] h-[26px]" />
+                  <RingArt variant="glyph" seed={p.name} tint={PARTNER_TINTS[i % PARTNER_TINTS.length]} class="w-[22px] h-[22px] md:w-[26px] md:h-[26px] shrink-0" />
                   <h3 class="font-editorial text-[24px] text-[#ede8e2]">{p.name}</h3>
                 </div>
               )}
