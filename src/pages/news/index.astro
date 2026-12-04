@@ -2,20 +2,23 @@
 import BaseLayout from "@layouts/BaseLayout.astro";
 import Nav from "@components/Nav.astro";
 import Footer from "@components/Footer.astro";
-import EntityHeadline from "@components/EntityHeadline.astro";
-import { getAllArticles, getSiteSetting, formatLabel, authorDisplayName, type ArticleFormat } from "@lib/supabase";
-import { timeAgo } from "@lib/utils";
+import RingArt from "@components/RingArt.astro";
+import HomeStoryCard from "@components/HomeStoryCard.astro";
+import NewsRow from "@components/NewsRow.astro";
+import NewsFilterPills from "@components/NewsFilterPills.astro";
+import { getAllArticles, getSiteSetting } from "@lib/supabase";
 
 const articles = await getAllArticles();
 const siteUrl = "https://productimpactpod.com";
-
-const formats: ArticleFormat[] = ["feature", "data-reports", "case-study", "release-note", "opinion", "explainer"];
 
 // Section title — driven by the same nav_items setting as the global Nav,
 // so renaming "News" → "Insights" in admin updates this h1 too.
 const navSetting = await getSiteSetting("nav_items");
 const navItem = (navSetting?.items ?? []).find((i: { href: string }) => i.href === "/news/");
 const sectionLabel = navItem?.label ?? "News";
+
+const leadGrid = articles.slice(0, 4);
+const rows = articles.slice(4);
 
 const jsonLd = {
   "@context": "https://schema.org", "@type": "CollectionPage",
@@ -31,62 +34,34 @@ const jsonLd = {
   jsonLd={jsonLd}
 >
   <Nav />
+  <RingArt variant="stripe" seed="news-index" height={6} class="block w-full h-[6px]" />
 
-  <main class="max-w-[900px] mx-auto px-4 md:px-6 py-8">
-    <header class="mb-6">
-      <div class="flex items-baseline gap-2 mb-1">
-        <h1 class="text-[28px] md:text-[36px] font-extrabold text-white tracking-tight">{sectionLabel}</h1>
-        <span class="text-[16px] font-bold text-[#ff6b4a]">{articles.length}</span>
+  <main class="max-w-[1200px] mx-auto px-4 md:px-6 pt-10 pb-16">
+    <header class="mb-7">
+      <div class="flex items-baseline gap-3">
+        <h1 class="font-editorial text-[44px] md:text-[64px] leading-[1.02] text-[#ede8e2]">{sectionLabel}</h1>
+        <span class="font-editorial text-[22px] md:text-[28px] text-[#ef584d]">{articles.length}</span>
       </div>
-      <p class="text-[14px] text-[#777] max-w-lg">
+      <p class="text-[15px] md:text-[16px] text-[#7f7871] max-w-xl mt-2 leading-relaxed">
         AI product impact — news, releases, and case studies about the products transforming how we work.
       </p>
     </header>
 
-    {/* Filter tabs */}
-    <div class="flex flex-wrap gap-1.5 mb-8 pb-5 border-b border-[#141414]">
-      <a href="/news/" class="px-3 py-1.5 rounded-md text-[11px] font-semibold bg-[#ff6b4a] text-white">All</a>
-      {formats.map((fmt) => (
-        <a href={`/news/format/${fmt}/`} class="px-3 py-1.5 rounded-md text-[11px] font-medium text-[#777] hover:text-white hover:bg-[#1a1a1a] transition-colors">
-          {formatLabel(fmt)}
-        </a>
-      ))}
-    </div>
+    <NewsFilterPills active="all" />
 
-    {/* Article list — Particle compact rows */}
     {articles.length === 0 ? (
-      <p class="text-[#666] text-center py-16">No articles published yet.</p>
+      <p class="text-[#7f7871] text-center py-16">No articles published yet.</p>
     ) : (
-      <div class="divide-y divide-[#161616]">
-        {articles.map((a) => {
-          const entities = [...(a.people ?? []), ...(a.organizations ?? []), ...(a.products ?? [])];
-          const author = authorDisplayName(a.author_slugs?.[0] ?? "");
-          const time = timeAgo(a.publish_date);
-          return (
-            <a href={`/news/${a.slug}/`} class="group flex gap-4 py-4 items-start">
-              <div class="w-[72px] h-[72px] md:w-[88px] md:h-[88px] rounded-lg overflow-hidden flex-shrink-0 bg-[#111]">
-                {a.hero_image_url ? (
-                  <img src={a.hero_image_url} alt={a.title} class="w-full h-full object-cover group-hover:scale-[1.05] transition-transform duration-500" loading="lazy" />
-                ) : (
-                  <div class="w-full h-full bg-gradient-to-br from-[#1a0e08] to-[#111]"></div>
-                )}
-              </div>
-              <div class="flex-1 min-w-0 pt-0.5">
-                <EntityHeadline title={a.title} entities={entities} tag="h3"
-                  class="text-[15px] md:text-[17px] font-bold text-[#e5e5e5] leading-[1.3] group-hover:text-white transition-colors inline" />
-                {a.subtitle && <span class="text-[14px] md:text-[16px] text-[#666]"> / {a.subtitle}</span>}
-                <div class="flex items-center gap-2 mt-1.5 text-[11px]">
-                  <span class="font-semibold text-[#ff6b4a] uppercase tracking-wide">{author}</span>
-                  <span class="text-[#333]">|</span>
-                  <span class="text-[#555]">{formatLabel(a.format)}</span>
-                  <span class="text-[#333]">·</span>
-                  <span class="text-[#555]">{time}</span>
-                </div>
-              </div>
-            </a>
-          );
-        })}
-      </div>
+      <>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 mb-10">
+          {leadGrid.map((a) => <HomeStoryCard article={a} />)}
+        </div>
+        {rows.length > 0 && (
+          <div class="max-w-[860px]">
+            {rows.map((a, i) => <NewsRow article={a} n={i + 5} />)}
+          </div>
+        )}
+      </>
     )}
   </main>
 
