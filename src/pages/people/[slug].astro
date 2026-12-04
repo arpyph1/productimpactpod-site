@@ -2,8 +2,15 @@
 import BaseLayout from "@layouts/BaseLayout.astro";
 import Nav from "@components/Nav.astro";
 import Footer from "@components/Footer.astro";
-import StoryCard from "@components/StoryCard.astro";
+import HomeStoryCard from "@components/HomeStoryCard.astro";
+import RingArt from "@components/RingArt.astro";
+import RingAvatar from "@components/RingAvatar.astro";
+import Crumbs from "@components/Crumbs.astro";
+import SectionHead from "@components/SectionHead.astro";
 import { supabase, getAllArticles, type Entity, type ArticleSummary } from "@lib/supabase";
+import { sanitizeHtml } from "@lib/sanitize";
+import { normalizeImageUrl } from "@lib/assets";
+import { themeRingColor, ringTextHex, THEME_SHORT } from "@lib/rings";
 
 export async function getStaticPaths() {
   const { data: entities } = await supabase.from("entities").select("*").eq("type", "person");
@@ -31,11 +38,28 @@ const HOST_LINKEDIN: Record<string, string> = {
 };
 const hostLinkedIn = HOST_LINKEDIN[entity.slug];
 
+// Host headshots, matching the podcast page, used when the CMS has no photo.
+const HOST_PHOTO: Record<string, string> = {
+  "arpy-dragffy":   "https://github.com/arpyph1/my-assets/blob/main/arpy%20headshot%20600.png?raw=true",
+  "brittany-hobbs": "https://github.com/arpyph1/my-assets/blob/main/brittany%20headshot%20600.JPG?raw=true",
+};
+const meta = (entity.metadata ?? {}) as Record<string, unknown>;
+const role = typeof meta.role === "string" ? meta.role : null;
+const photoRaw =
+  (typeof meta.photo_url === "string" && meta.photo_url) ||
+  (typeof meta.image_url === "string" && meta.image_url) ||
+  HOST_PHOTO[entity.slug] ||
+  null;
+const photo = photoRaw ? normalizeImageUrl(photoRaw) : null;
+
+const tint = themeRingColor(entity.themes?.[0]);
+const accent = ringTextHex(tint);
+
 const jsonLd = {
   "@context": "https://schema.org", "@type": "Person",
   name: entity.name, url: canonicalUrl,
   description: entity.description ?? undefined,
-  jobTitle: (entity.metadata as any)?.role ?? undefined,
+  jobTitle: role ?? undefined,
 };
 ---
 
@@ -47,79 +71,69 @@ const jsonLd = {
 >
   <Nav />
 
-  <main class="max-w-[1200px] mx-auto px-4 md:px-6 py-8">
-    <nav class="text-[11px] text-[#555] mb-4 flex items-center gap-1.5">
-      <a href="/" class="hover:text-white">Home</a>
-      <span class="text-[#333]">›</span>
-      <a href="/people/" class="hover:text-white">People</a>
-      <span class="text-[#333]">›</span>
-      <span class="text-[#777]">{entity.name}</span>
-    </nav>
+  <main class="bg-[#0c0b0a]">
+    <RingArt variant="stripe" seed={`${entity.slug}-top`} height={6} class="block w-full h-[6px]" />
+    <div class="max-w-[1200px] mx-auto px-4 md:px-6 pt-8 pb-14">
+      <Crumbs items={[{ label: "Home", href: "/" }, { label: "People", href: "/people/" }, { label: entity.name }]} />
 
-    <div class="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-8">
-      {/* Main content */}
-      <div>
-        <header class="mb-8 pb-6 border-b border-[#181818]">
-          <div class="flex items-start gap-4">
-            <div class="w-16 h-16 rounded-full bg-[#1a1a1a] flex items-center justify-center flex-shrink-0">
-              <span class="text-[22px] font-bold text-[#ff6b4a]">{entity.name.charAt(0)}</span>
-            </div>
-            <div>
-              <h1 class="text-[28px] md:text-[36px] font-extrabold text-white tracking-tight mb-1">{entity.name}</h1>
-              {(entity.metadata as any)?.role && (
-                <p class="text-[14px] text-[#888]">{(entity.metadata as any).role}</p>
-              )}
-              {hostLinkedIn && (
-                <a href={hostLinkedIn} target="_blank" rel="noopener"
-                  aria-label={`${entity.name} on LinkedIn`}
-                  class="inline-flex items-center gap-1.5 mt-2 px-2.5 py-1 rounded-md bg-[#0a66c2] text-white text-[12px] font-semibold hover:bg-[#0a5aaa] transition-colors">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.063 2.063 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
-                  </svg>
-                  LinkedIn
-                </a>
-              )}
-            </div>
+      <header class="grid grid-cols-1 md:grid-cols-[auto_1fr] gap-6 md:gap-10 items-center mt-8 pb-10 border-b border-[#24211e]">
+        <RingAvatar name={entity.name} image={photo} seed={entity.slug} tint={tint} size={168} />
+        <div class="max-w-[720px]">
+          <div class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em]" style={`color:${accent}`}>
+            <RingArt variant="mini" tint={tint} class="w-3 h-3" />Person
           </div>
-        </header>
-
-        {entity.description && (
-          <p class="text-[16px] text-[#ccc] leading-relaxed mb-8 max-w-[640px]">{entity.description}</p>
-        )}
-
-        {entity.long_form && (
-          <div class="article-prose mb-12" set:html={entity.long_form}></div>
-        )}
-
-        {/* External links */}
-        {entity.external_links?.length > 0 && (
-          <div class="mb-8">
-            <h2 class="text-[14px] font-bold text-white mb-3">Links</h2>
-            <div class="flex flex-wrap gap-2">
-              {entity.external_links.map((link) => (
-                <a href={link.url} target="_blank" rel="noopener" class="text-[12px] text-[#ff6b4a] hover:text-white px-3 py-1.5 rounded-lg bg-[#0c0c0c] border border-[#1a1a1a] transition-colors">
-                  {link.label} ↗
-                </a>
-              ))}
-            </div>
+          <h1 class="font-editorial text-[48px] leading-[0.98] md:text-[76px] md:leading-[0.94] tracking-[-0.02em] text-[#ede8e2] mt-3">{entity.name}</h1>
+          {role && <p class="text-[15px] text-[#b9b2aa] mt-3">{role}</p>}
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-2 mt-4">
+            {hostLinkedIn && (
+              <a href={hostLinkedIn} target="_blank" rel="noopener" aria-label={`${entity.name} on LinkedIn`}
+                class="inline-flex items-center gap-2 text-[13px] text-[#ede8e2] hover:text-white border-b border-[#3a3430] hover:border-[#7f7871] pb-0.5 transition-colors">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.063 2.063 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
+                </svg>
+                LinkedIn
+              </a>
+            )}
+            {entity.external_links?.map((link) => (
+              <a href={link.url} target="_blank" rel="noopener"
+                class="text-[13px] text-[#b9b2aa] hover:text-white border-b border-[#3a3430] hover:border-[#7f7871] pb-0.5 transition-colors">
+                {link.label} ↗
+              </a>
+            ))}
           </div>
+        </div>
+      </header>
+
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,720px)_1fr] gap-12 pt-10">
+        <div>
+          {entity.description && (
+            <p class="text-[18px] text-[#b9b2aa] leading-relaxed mb-8">{entity.description}</p>
+          )}
+          {entity.long_form && (
+            <div class="article-prose" set:html={sanitizeHtml(entity.long_form)}></div>
+          )}
+        </div>
+        {entity.themes?.length > 0 && (
+          <aside class="lg:pl-8 lg:border-l lg:border-[#24211e]">
+            <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7f7871] mb-2">Themes</div>
+            {entity.themes.map((t) => (
+              <a href={`/themes/${t}/`} class="group flex items-center gap-2.5 py-2.5 border-b border-[#1b1917]">
+                <RingArt variant="mini" tint={themeRingColor(t)} class="w-3 h-3 shrink-0" />
+                <span class="font-editorial text-[18px] text-[#ede8e2] group-hover:text-white">{THEME_SHORT[t] ?? t}</span>
+              </a>
+            ))}
+          </aside>
         )}
       </div>
 
-      {/* Sidebar: articles by/about this person */}
-      <aside>
-        {articles.length > 0 && (
-          <div class="sticky top-20">
-            <div class="flex items-baseline gap-2 mb-3 pb-2 border-b border-[#181818]">
-              <span class="text-[14px] font-bold text-white">Articles</span>
-              <span class="text-[13px] font-bold text-[#ff6b4a]">{articles.length}</span>
-            </div>
-            {articles.map((a) => (
-              <StoryCard article={a} size="compact" />
-            ))}
+      {articles.length > 0 && (
+        <section class="mt-12 pt-8 border-t border-[#24211e]">
+          <SectionHead title="Articles" tint={tint} seed={`${entity.slug}-arts`} count={articles.length} />
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+            {articles.map((a) => <HomeStoryCard article={a} />)}
           </div>
-        )}
-      </aside>
+        </section>
+      )}
     </div>
   </main>
 
