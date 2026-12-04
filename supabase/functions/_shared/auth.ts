@@ -10,7 +10,7 @@
 // project's sign-up settings, whereas roles are granted deliberately (see
 // migration 0026, which aligns the RLS policies with this check).
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2";
 
 export type AdminCheck =
   | { ok: true; email: string }

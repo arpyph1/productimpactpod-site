@@ -1,4 +1,3 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { verifyAdmin } from "../_shared/auth.ts";
 
 const ALLOWED_ORIGINS = [
@@ -29,7 +28,7 @@ const DEFAULT_PROMPTS: Record<string, string> = {
   "instagram-brittany": "You are Brittany Hobbs. Write a data-focused Instagram caption. Lead with a stat. Include hashtags.",
 };
 
-serve(async (req) => {
+Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: getCorsHeaders(req) });
   }
