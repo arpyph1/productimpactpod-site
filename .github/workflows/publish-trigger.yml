@@ -16,6 +16,9 @@ on:
   repository_dispatch:
     types: [content-published]
 
+# Needs no GitHub token access.
+permissions: {}
+
 jobs:
   trigger-rebuild:
     name: Trigger Cloudflare Pages rebuild
@@ -23,7 +26,7 @@ jobs:
     steps:
       - name: Ping Cloudflare deploy hook
         run: |
-          curl -X POST "${{ secrets.CF_DEPLOY_HOOK_URL }}" \
+          curl -X POST "$CF_DEPLOY_HOOK_URL" \
             --fail \
             --silent \
             --show-error \
@@ -31,8 +34,13 @@ jobs:
         env:
           CF_DEPLOY_HOOK_URL: ${{ secrets.CF_DEPLOY_HOOK_URL }}
 
+      # The dispatch payload is caller-controlled: pass it through env and
+      # print it as data, never interpolate it into the script.
       - name: Log trigger context
+        env:
+          EVENT_ACTION: ${{ github.event.action }}
+          CLIENT_PAYLOAD: ${{ toJson(github.event.client_payload) }}
         run: |
           echo "Rebuild triggered at $(date -u)"
-          echo "Event: ${{ github.event.action }}"
-          echo "Payload: ${{ toJson(github.event.client_payload) }}"
+          printf 'Event: %s\n' "$EVENT_ACTION"
+          printf 'Payload: %s\n' "$CLIENT_PAYLOAD"

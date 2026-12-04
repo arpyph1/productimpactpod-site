@@ -1,4 +1,3 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { verifyAdmin } from "../_shared/auth.ts";
 
 const ALLOWED_ORIGINS = [
@@ -44,7 +43,7 @@ function slugify(s: string): string {
     .slice(0, 60);
 }
 
-serve(async (req) => {
+Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: getCorsHeaders(req) });
   }
