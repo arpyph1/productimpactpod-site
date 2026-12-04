@@ -20,7 +20,9 @@ export interface PodcastEpisode {
   link: string;
 }
 
-import { STRIP_HTML, UNSAFE_TAGS, decodeHtmlEntities, extractTag, extractAttribute } from "./xml-utils";
+import { STRIP_HTML, decodeHtmlEntities, extractTag, extractAttribute } from "./xml-utils";
+import { sanitizeHtml } from "./sanitize";
+import { safeHttpUrl, plainText } from "./assets";
 
 interface FetchResult {
   episodes: PodcastEpisode[];
@@ -66,20 +68,21 @@ export async function getPodcastEpisodes(
   const channelMatch = xml.match(/<channel>([\s\S]*?)<item>/);
   const channelBlock = channelMatch ? channelMatch[1] : xml;
   const channelTitle = decodeHtmlEntities(extractTag(channelBlock, "title"));
-  const channelImage =
+  const channelImage = safeHttpUrl(
     extractTag(channelBlock, "url") ||
-    extractAttribute(channelBlock, "itunes:image", "href") ||
-    "";
+    extractAttribute(channelBlock, "itunes:image", "href"),
+  );
 
   // Extract <item>…</item> blocks
   const itemBlocks = xml.match(/<item>[\s\S]*?<\/item>/g) ?? [];
   const episodes: PodcastEpisode[] = [];
 
   itemBlocks.slice(0, limit).forEach((block, idx) => {
-    const title = decodeHtmlEntities(extractTag(block, "title")) ||
+    const title = plainText(decodeHtmlEntities(extractTag(block, "title"))) ||
       `Episode ${itemBlocks.length - idx}`;
 
-    const guid = extractTag(block, "guid") || `ep-${idx}`;
+    // GUIDs are UUIDs or URLs; drop anything that could break out of markup.
+    const guid = extractTag(block, "guid").replace(/["'`<>\s]/g, "") || `ep-${idx}`;
 
     // <link> may be a self-closing or text-content tag
     let link = extractTag(block, "link");
@@ -101,40 +104,37 @@ export async function getPodcastEpisodes(
       }
     }
 
-    const audioUrl = extractAttribute(block, "enclosure", "url");
+    const audioUrl = safeHttpUrl(extractAttribute(block, "enclosure", "url"));
 
     // Episode artwork: itunes:image > media:content > channel image
     const itunesImage = extractAttribute(block, "itunes:image", "href");
     const mediaContent = extractAttribute(block, "media:content", "url");
     const mediaThumb = extractAttribute(block, "media:thumbnail", "url");
-    const imageUrl = itunesImage || mediaContent || mediaThumb || channelImage;
+    const imageUrl = safeHttpUrl(itunesImage || mediaContent || mediaThumb) || channelImage;
 
-    const duration = extractTag(block, "itunes:duration");
+    const duration = plainText(extractTag(block, "itunes:duration"));
     const episodeNumber =
-      extractTag(block, "itunes:episode") ||
+      plainText(extractTag(block, "itunes:episode")) ||
       String(itemBlocks.length - idx);
 
     // Description: prefer content:encoded, fall back to itunes:summary, then description
     const contentEncoded = extractTag(block, "content:encoded");
     const itunesSummary = extractTag(block, "itunes:summary");
     const rawDesc = contentEncoded || itunesSummary || extractTag(block, "description");
-    const cleanedDesc = decodeHtmlEntities(rawDesc.replace(STRIP_HTML, ""))
+    const cleanedDesc = plainText(decodeHtmlEntities(rawDesc.replace(STRIP_HTML, "")))
       .replace(/\s+/g, " ")
       .trim();
     const description = cleanedDesc.slice(0, 250);
     const fullDescription = cleanedDesc;
 
-    // HTML version: keep formatting (p, br, a, strong, em, ul, ol, li) but strip unsafe tags
-    const safeHtml = decodeHtmlEntities(rawDesc)
-      .replace(UNSAFE_TAGS, "")
-      .replace(/on\w+="[^"]*"/gi, "")
-      .replace(/javascript:/gi, "")
-      .trim();
+    // HTML version: keep formatting but run it through the same allowlist
+    // sanitizer as article bodies — this HTML is injected client-side.
+    const safeHtml = sanitizeHtml(decodeHtmlEntities(rawDesc)).trim();
     const fullDescriptionHtml = safeHtml || fullDescription;
 
     episodes.push({
       guid, title, description, fullDescription, fullDescriptionHtml, pubDate, pubDateISO,
-      audioUrl, imageUrl, duration, episodeNumber, link,
+      audioUrl, imageUrl, duration, episodeNumber, link: safeHttpUrl(link),
     });
   });
 

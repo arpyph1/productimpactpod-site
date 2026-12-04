@@ -36,3 +36,22 @@ export function imageMimeType(url: string): string {
   const ext = url.split("?")[0].split(".").pop()?.toLowerCase() ?? "";
   return IMAGE_MIME[ext] ?? "image/jpeg";
 }
+
+// URLs taken from third-party feeds end up in href/src attributes and in
+// client-side markup. Only allow plain http(s) URLs with no characters that
+// could break out of an attribute; anything else becomes "".
+export function safeHttpUrl(url: string | null | undefined): string {
+  const u = (url ?? "").trim();
+  if (!/^https?:\/\//i.test(u) || /["'<>\s`]/.test(u)) return "";
+  try {
+    return new URL(u).toString();
+  } catch {
+    return "";
+  }
+}
+
+// Plain-text fields from feeds never need angle brackets; dropping them keeps
+// the text inert wherever it is embedded (attributes, JSON in <script>).
+export function plainText(s: string | null | undefined): string {
+  return (s ?? "").replace(/[<>]/g, "");
+}
