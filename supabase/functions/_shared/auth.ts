@@ -5,13 +5,12 @@
 // with the public anon key that ships in the built site. We verify that the
 // caller presents a real user session belonging to an admin/editor.
 //
-// The check mirrors the RLS policies in the migrations: a row in user_roles
-// (admin|editor) wins; otherwise we fall back to the email/domain allowlist.
+// Only an explicit admin/editor row in user_roles grants access. There is no
+// email or domain fallback: a JWT email claim is only as trustworthy as the
+// project's sign-up settings, whereas roles are granted deliberately (see
+// migration 0026, which aligns the RLS policies with this check).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
-const ADMIN_EMAILS = ["arpy@ph1.ca", "brittany@ph1.ca", "info@productimpactpod.com"];
-const ADMIN_DOMAINS = ["ph1.ca", "productimpactpod.com"];
 
 export type AdminCheck =
   | { ok: true; email: string }
@@ -42,19 +41,12 @@ export async function verifyAdmin(req: Request): Promise<AdminCheck> {
   const user = userData.user;
   const email = (user.email ?? "").toLowerCase();
 
-  // Primary: explicit admin/editor role.
   const { data: roles } = await admin
     .from("user_roles")
     .select("role")
     .eq("user_id", user.id)
     .in("role", ["admin", "editor"]);
   if (roles && roles.length > 0) return { ok: true, email };
-
-  // Fallback: email / domain allowlist (mirrors the RLS policies).
-  const domain = email.split("@")[1] ?? "";
-  if (ADMIN_EMAILS.includes(email) || ADMIN_DOMAINS.includes(domain)) {
-    return { ok: true, email };
-  }
 
   return { ok: false, status: 403, error: "Admin access required" };
 }

@@ -1,6 +1,5 @@
 export const STRIP_HTML = /<[^>]*>/g;
 export const STRIP_CDATA = /<!\[CDATA\[|\]\]>/g;
-export const UNSAFE_TAGS = /<\/?(script|iframe|object|embed|form|input|style|meta|link|base)[^>]*>/gi;
 
 export function decodeHtmlEntities(s: string): string {
   return s

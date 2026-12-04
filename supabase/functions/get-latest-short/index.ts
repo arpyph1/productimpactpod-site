@@ -17,6 +17,12 @@ function getCorsHeaders(req: Request) {
   };
 }
 
+// Public (anon-key) function, and each call spends ~100 units of the YouTube
+// Data API daily quota — so it only serves our own channel and caps the
+// result size. Arbitrary channel IDs would let anyone drain the quota.
+const ALLOWED_CHANNELS = new Set(["UCb1nY02YcJYZZ_XtvcIBcrw"]);
+const MAX_COUNT = 6;
+
 function parseDuration(iso: string): number {
   const m = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
   if (!m) return 9999;
@@ -37,10 +43,12 @@ serve(async (req) => {
   }
 
   try {
-    const { channelId, count = 2 } = await req.json();
-    if (!channelId) {
+    const body = await req.json().catch(() => ({}));
+    const channelId = typeof body?.channelId === "string" ? body.channelId : "";
+    const count = Math.min(Math.max(parseInt(body?.count, 10) || 2, 1), MAX_COUNT);
+    if (!ALLOWED_CHANNELS.has(channelId)) {
       return new Response(
-        JSON.stringify({ error: "channelId is required" }),
+        JSON.stringify({ error: "Unknown channelId" }),
         { status: 400, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } }
       );
     }
