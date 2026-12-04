@@ -1,0 +1,40 @@
+---
+// Row for vertical story lists: thumbnail with a ring corner in the theme
+// colour, kicker, serif headline, dek and byline.
+import EntityHeadline from "@components/EntityHeadline.astro";
+import RingArt from "@components/RingArt.astro";
+import { formatLabel, authorDisplayName, type ArticleSummary } from "@lib/supabase";
+import { themeRingColor, ringTextHex, THEME_SHORT } from "@lib/rings";
+import { timeAgo } from "@lib/utils";
+
+interface Props {
+  article: ArticleSummary;
+  first?: boolean;
+}
+
+const { article: a, first = false } = Astro.props;
+const theme = a.themes?.[0];
+const tint = themeRingColor(theme);
+const entities = [...(a.people ?? []), ...(a.organizations ?? []), ...(a.products ?? [])];
+const kicker = (theme && THEME_SHORT[theme]) || formatLabel(a.format);
+---
+
+<a href={`/news/${a.slug}/`} class={`group grid grid-cols-[96px_1fr] sm:grid-cols-[168px_1fr] gap-4 sm:gap-6 py-5 items-start ${first ? "pt-0" : "border-t border-[#24211e]"}`}>
+  <div class="relative aspect-[4/3] overflow-hidden rounded-sm bg-[#151413]">
+    {a.hero_image_url ? (
+      <img src={a.hero_image_url} alt={a.hero_image_alt ?? a.title} class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500" loading="lazy" decoding="async" width="336" height="252" />
+    ) : (
+      <RingArt variant="cover" seed={a.slug} tint={tint} calm class="absolute inset-0 w-full h-full scale-[1.5]" />
+    )}
+    {a.hero_image_url && (
+      <RingArt variant="corner" seed={a.slug} tint={tint} class="absolute right-0 bottom-0 w-[45%] h-auto" />
+    )}
+  </div>
+  <div class="min-w-0">
+    <span class="block text-[11px] font-semibold uppercase tracking-[0.14em]" style={`color:${ringTextHex(tint)}`}>{kicker}</span>
+    <EntityHeadline title={a.title} entities={entities} tag="h3" accent={ringTextHex(tint)} autoPick={false}
+      class="font-editorial text-[20px] sm:text-[26px] leading-[1.12] text-[#ede8e2] mt-1.5 group-hover:text-white transition-colors" />
+    {a.subtitle && <p class="hidden sm:block text-[14px] text-[#7f7871] leading-relaxed mt-2 line-clamp-2">{a.subtitle}</p>}
+    <div class="text-[12px] text-[#7f7871] mt-2">{authorDisplayName(a.author_slugs?.[0] ?? "")} · {timeAgo(a.publish_date)}</div>
+  </div>
+</a>
