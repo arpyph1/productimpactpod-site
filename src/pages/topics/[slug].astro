@@ -10,11 +10,15 @@ import Footer from "@components/Footer.astro";
 import {
   getArticlesByTopic,
   formatLabel,
-  themeLabel,
-  type ArticleSummary,
+  authorDisplayName,
 } from "@lib/supabase";
-import { themeGradients } from "@lib/themes";
 import EntityHeadline from "@components/EntityHeadline.astro";
+import HomeStoryCard from "@components/HomeStoryCard.astro";
+import RingArt from "@components/RingArt.astro";
+import Crumbs from "@components/Crumbs.astro";
+import SectionHead from "@components/SectionHead.astro";
+import { dominantThemeColor } from "@lib/ringpage";
+import { ringTextHex, THEME_SHORT } from "@lib/rings";
 
 export async function getStaticPaths() {
   const { getAllTopics } = await import("@lib/supabase");
@@ -81,16 +85,8 @@ const breadcrumbJsonLd = {
   ],
 };
 
-const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-US", {
-    month: "short", day: "numeric", year: "numeric",
-  });
-
-function articleCard(article: ArticleSummary) {
-  const firstTheme = article.themes?.[0] ?? "ai-product-strategy";
-  const gradient = themeGradients[firstTheme] ?? themeGradients["ai-product-strategy"];
-  return { article, firstTheme, gradient };
-}
+const tint = dominantThemeColor(articles);
+const accent = ringTextHex(tint);
 ---
 
 <BaseLayout
@@ -101,154 +97,75 @@ function articleCard(article: ArticleSummary) {
 >
   <Nav />
 
-  <main class="container-wide py-12">
-    {/* Breadcrumb */}
-    <nav aria-label="Breadcrumb" class="text-sm text-[#a0a0a0] mb-6">
-      <ol class="flex flex-wrap items-center gap-2">
-        <li><a href="/" class="hover:text-white">Home</a></li>
-        <li class="text-[#707070]">/</li>
-        <li><a href="/topics/" class="hover:text-white">Topics</a></li>
-        <li class="text-[#707070]">/</li>
-        <li class="text-[#d4d4d4]">{topicName}</li>
-      </ol>
-    </nav>
+  <main class="bg-[#0c0b0a]">
+    <RingArt variant="stripe" seed={`topic-${topicSlug}`} height={6} class="block w-full h-[6px]" />
+    <div class="max-w-[1200px] mx-auto px-4 md:px-6 pt-8 pb-14">
+      <Crumbs items={[{ label: "Home", href: "/" }, { label: "Topics", href: "/topics/" }, { label: topicName }]} />
 
-    <header class="mb-12 max-w-3xl">
-      <div class="inline-flex items-center px-3 py-1 rounded-full bg-accent/10 border border-accent/30 text-accent text-xs font-bold uppercase tracking-wider mb-4">
-        Topic
-      </div>
-      <h1 class="text-4xl md:text-6xl font-extrabold tracking-tight text-white leading-[1.1] mb-4">
-        {topicName}
-      </h1>
-      <p class="text-lg text-[#d4d4d4] leading-relaxed">
-        {articles.length > 0
-          ? `${articles.length} article${articles.length !== 1 ? "s" : ""} on ${topicName}.`
-          : "No coverage yet — check back soon."}
-      </p>
-    </header>
-
-    {/* Definer article (if explainer exists, or latest article as fallback) */}
-    {definer && (
-      <section class="mb-16">
-        {explainer && (
-          <div class="text-[11px] font-bold uppercase tracking-[0.08em] text-accent mb-3">
-            Explainer
-          </div>
-        )}
-        <a
-          href={`/news/${definer.slug}/`}
-          class="group block bg-background-card rounded-2xl overflow-hidden hover:bg-background-hover transition-colors"
-        >
-          <div class="grid grid-cols-1 md:grid-cols-[2fr_3fr]">
-            {definer.hero_image_url ? (
-              <img
-                src={definer.hero_image_url}
-                alt={definer.hero_image_alt ?? definer.title}
-                class="w-full h-full object-cover aspect-[1.91/1]"
-                loading="eager"
-              />
-            ) : (
-              <div
-                class={`w-full aspect-[1.91/1] bg-gradient-to-br ${themeGradients[definer.themes?.[0] ?? "ai-product-strategy"] ?? themeGradients["ai-product-strategy"]}`}
-              ></div>
-            )}
-            <div class="p-8 md:p-10 flex flex-col justify-center">
-              <div class="flex items-center gap-2 mb-4">
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-accent text-black">
-                  {formatLabel(definer.format)}
-                </span>
-                {definer.themes?.slice(0, 1).map((t) => (
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider border border-[#3a3a3a] text-[#a0a0a0]">
-                    {themeLabel(t)}
-                  </span>
-                ))}
-              </div>
-              <EntityHeadline title={definer.title}
-                entities={[...(definer.people ?? []), ...(definer.organizations ?? []), ...(definer.products ?? [])]}
-                tag="h2"
-                class="text-2xl md:text-3xl font-bold text-white leading-snug group-hover:text-accent transition-colors mb-3" />
-              {definer.subtitle && (
-                <p class="text-base text-[#d4d4d4] line-clamp-3 mb-4 leading-relaxed">
-                  {definer.subtitle}
-                </p>
-              )}
-              <div class="text-xs text-[#707070] flex items-center gap-2">
-                <time datetime={definer.publish_date}>{formatDate(definer.publish_date)}</time>
-                {definer.read_time_minutes && (
-                  <>
-                    <span>·</span>
-                    <span>{definer.read_time_minutes} min read</span>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-        </a>
-      </section>
-    )}
-
-    {/* All other articles */}
-    {otherArticles.length > 0 && (
-      <section>
-        <h2 class="text-xl font-bold text-white mb-6">
-          {explainer ? "More coverage" : "All coverage"}
-        </h2>
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {otherArticles.map((article) => {
-            const { gradient } = articleCard(article);
-            return (
-              <a
-                href={`/news/${article.slug}/`}
-                class="group block bg-background-card rounded-xl overflow-hidden hover:bg-background-hover transition-colors"
-              >
-                {article.hero_image_url ? (
-                  <img
-                    src={article.hero_image_url}
-                    alt={article.hero_image_alt ?? article.title}
-                    loading="lazy"
-                    class="w-full aspect-video object-cover"
-                  />
-                ) : (
-                  <div
-                    class={`w-full aspect-video bg-gradient-to-br ${gradient} flex items-center justify-center p-6`}
-                  >
-                    <div class="text-[10px] uppercase tracking-widest text-white/80 font-semibold">
-                      Product Impact
-                    </div>
-                  </div>
-                )}
-                <div class="p-5">
-                  <div class="flex items-center gap-2 mb-2">
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-accent text-black">
-                      {formatLabel(article.format)}
-                    </span>
-                  </div>
-                  <EntityHeadline title={article.title}
-                    entities={[...(article.people ?? []), ...(article.organizations ?? []), ...(article.products ?? [])]}
-                    tag="h3"
-                    class="font-bold text-white group-hover:text-accent transition-colors line-clamp-2 mb-1" />
-                  {article.subtitle && (
-                    <p class="text-sm text-[#a0a0a0] line-clamp-2">{article.subtitle}</p>
-                  )}
-                  <div class="text-xs text-[#707070] mt-3">
-                    <time datetime={article.publish_date}>{formatDate(article.publish_date)}</time>
-                  </div>
-                </div>
-              </a>
-            );
-          })}
+      <header class="mt-8 mb-10 max-w-[760px]">
+        <div class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em]" style={`color:${accent}`}>
+          <RingArt variant="mini" tint={tint} class="w-3 h-3" />Topic
         </div>
-      </section>
-    )}
+        <h1 class="font-editorial text-[48px] leading-[0.98] md:text-[80px] md:leading-[0.95] tracking-[-0.02em] text-[#ede8e2] mt-3">{topicName}</h1>
+        <p class="text-[17px] text-[#b9b2aa] leading-relaxed mt-4">
+          {articles.length > 0
+            ? `${articles.length} article${articles.length !== 1 ? "s" : ""} on ${topicName}.`
+            : "No coverage yet — check back soon."}
+        </p>
+      </header>
 
-    {articles.length === 0 && (
-      <div class="text-center py-16">
-        <p class="text-[#a0a0a0]">No articles tagged with this topic yet.</p>
-        <a href="/news/" class="mt-4 inline-block text-accent hover:text-accent-hover">
-          Browse all news →
-        </a>
-      </div>
-    )}
+      {/* Definer article (explainer if one exists, else the latest) */}
+      {definer && (() => {
+        const dTint = tint;
+        return (
+          <section class="pb-12 border-b border-[#24211e]">
+            <a href={`/news/${definer.slug}/`} class="group grid grid-cols-1 md:grid-cols-[1.2fr_1fr] gap-8 items-center">
+              <div class="relative aspect-[16/10] overflow-hidden bg-[#151413]">
+                {definer.hero_image_url ? (
+                  <img src={definer.hero_image_url} alt={definer.hero_image_alt ?? definer.title} class="w-full h-full object-cover" loading="eager" decoding="async" width="1200" height="750" />
+                ) : (
+                  <RingArt variant="cover" seed={definer.slug} tint={dTint} calm class="absolute inset-0 w-full h-full scale-[1.4]" />
+                )}
+                {definer.hero_image_url && (
+                  <RingArt variant="corner" seed={definer.slug} tint={dTint} class="absolute right-0 bottom-0 w-[36%] max-w-[180px] h-auto" />
+                )}
+              </div>
+              <div>
+                <div class="text-[11px] font-semibold uppercase tracking-[0.14em]" style={`color:${accent}`}>
+                  {explainer ? "Explainer" : "Latest"}
+                  <span class="text-[#5a544f]"> · {formatLabel(definer.format)}{definer.themes?.[0] && THEME_SHORT[definer.themes[0]] ? ` · ${THEME_SHORT[definer.themes[0]]}` : ""}</span>
+                </div>
+                <EntityHeadline title={definer.title} tag="h2" accent={accent} autoPick={false}
+                  entities={[...(definer.people ?? []), ...(definer.organizations ?? []), ...(definer.products ?? [])]}
+                  class="font-editorial text-[32px] leading-[1.05] md:text-[40px] md:leading-[1.04] text-[#ede8e2] mt-3 mb-3 group-hover:text-white transition-colors" />
+                {definer.subtitle && <p class="text-[16px] text-[#b9b2aa] leading-relaxed line-clamp-3">{definer.subtitle}</p>}
+                <div class="text-[12px] text-[#7f7871] mt-3">
+                  <span class="text-[#b9b2aa] font-medium">{authorDisplayName(definer.author_slugs?.[0] ?? "")}</span>
+                  {" · "}<time datetime={definer.publish_date}>{new Date(definer.publish_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</time>
+                  {definer.read_time_minutes ? ` · ${definer.read_time_minutes} min read` : ""}
+                </div>
+              </div>
+            </a>
+          </section>
+        );
+      })()}
+
+      {otherArticles.length > 0 && (
+        <section class="pt-8">
+          <SectionHead title={explainer ? "More coverage" : "All coverage"} tint={tint} seed={`topic-${topicSlug}-more`} count={otherArticles.length} />
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+            {otherArticles.map((article) => <HomeStoryCard article={article} />)}
+          </div>
+        </section>
+      )}
+
+      {articles.length === 0 && (
+        <div class="py-14">
+          <p class="font-editorial text-[24px] text-[#b9b2aa]">No articles tagged with this topic yet.</p>
+          <a href="/news/" class="mt-3 inline-block text-[13px] text-[#b9b2aa] hover:text-white border-b border-[#3a3430]">Browse all news →</a>
+        </div>
+      )}
+    </div>
   </main>
 
   <Footer />

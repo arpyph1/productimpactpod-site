@@ -4,10 +4,16 @@
 import BaseLayout from "@layouts/BaseLayout.astro";
 import Nav from "@components/Nav.astro";
 import Footer from "@components/Footer.astro";
-import { formatLabel, themeLabel, type Entity, type ArticleSummary } from "@lib/supabase";
+import { type Entity, type ArticleSummary } from "@lib/supabase";
 import { sanitizeHtml } from "@lib/sanitize";
 import { mergeSchema } from "@lib/schema";
-import EntityHeadline from "@components/EntityHeadline.astro";
+import HomeStoryCard from "@components/HomeStoryCard.astro";
+import RingArt from "@components/RingArt.astro";
+import RingAvatar from "@components/RingAvatar.astro";
+import Crumbs from "@components/Crumbs.astro";
+import SectionHead from "@components/SectionHead.astro";
+import { themeRingColor, ringTextHex, THEME_SHORT } from "@lib/rings";
+import { normalizeImageUrl } from "@lib/assets";
 
 interface Props {
   entity: Entity;
@@ -82,6 +88,14 @@ const allArticles = [...new Map(
 ).values()];
 
 const isThinPage = !entity.long_form && allArticles.length < 3;
+
+// Colour and artwork follow the first theme the entity belongs to.
+const tint = themeRingColor(entity.themes?.[0]);
+const accent = ringTextHex(tint);
+const meta = (entity.metadata ?? {}) as Record<string, unknown>;
+const pick = (k: string) => (typeof meta[k] === "string" && meta[k] ? (meta[k] as string) : null);
+const isOrgLike = entity.type === "organization" || entity.type === "product";
+const imageUrl = normalizeImageUrl(pick("logo_url") ?? pick("photo_url") ?? pick("image_url")) || null;
 ---
 
 <BaseLayout
@@ -93,171 +107,87 @@ const isThinPage = !entity.long_form && allArticles.length < 3;
 >
   <Nav />
 
-  <main class="container-wide py-12">
-    {/* Breadcrumb */}
-    <nav aria-label="Breadcrumb" class="text-sm text-[#a0a0a0] mb-6">
-      <ol class="flex flex-wrap items-center gap-2">
-        <li><a href="/" class="hover:text-white">Home</a></li>
-        <li class="text-[#707070]">/</li>
-        <li>
-          <a href={`/${entityTypePlural[entity.type]}/`} class="hover:text-white capitalize">
-            {entityTypeLabel[entity.type]}
-          </a>
-        </li>
-        <li class="text-[#707070]">/</li>
-        <li class="text-[#d4d4d4]">{entity.name}</li>
-      </ol>
-    </nav>
+  <main class="bg-[#0c0b0a]">
+    <RingArt variant="stripe" seed={`${entity.slug}-top`} height={6} class="block w-full h-[6px]" />
+    <div class="max-w-[1200px] mx-auto px-4 md:px-6 pt-8 pb-14">
+      <Crumbs items={[
+        { label: "Home", href: "/" },
+        { label: entityTypeLabel[entity.type], href: `/${entityTypePlural[entity.type]}/` },
+        { label: entity.name },
+      ]} />
 
-    <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,720px)_280px] gap-16">
-      <div>
-        {/* Entity header */}
-        <div class="flex items-start gap-5 mb-10">
-          <div class="w-16 h-16 rounded-full bg-gradient-to-br from-accent to-[#8a3a28] flex items-center justify-center flex-shrink-0">
-            <span class="text-white font-extrabold text-xl">
-              {entity.name.charAt(0).toUpperCase()}
-            </span>
-          </div>
-          <div>
-            <div class="flex items-center gap-2 mb-1">
-              <span class="text-[10px] font-bold uppercase tracking-wider text-[#707070]">
-                {entityTypeLabel[entity.type]}
-              </span>
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,760px)_280px] gap-12 lg:gap-16 mt-8">
+        <div>
+          {/* Entity header */}
+          <header class="flex flex-col sm:flex-row sm:items-center gap-5 mb-8">
+            <RingAvatar name={entity.name} image={imageUrl} seed={entity.slug} tint={tint} size={120} kind={isOrgLike ? "logo" : "photo"} />
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em]" style={`color:${accent}`}>
+                <RingArt variant="mini" tint={tint} class="w-3 h-3" />{entityTypeLabel[entity.type]}
+              </div>
+              <h1 class="font-editorial text-[44px] leading-[1] md:text-[64px] md:leading-[0.96] tracking-[-0.015em] text-[#ede8e2] mt-3">
+                {entity.name}
+              </h1>
+              {entity.aliases && entity.aliases.length > 0 && (
+                <p class="text-[13px] text-[#7f7871] mt-2">Also: {entity.aliases.join(", ")}</p>
+              )}
             </div>
-            <h1 class="text-4xl md:text-5xl font-extrabold text-white leading-tight tracking-tight">
-              {entity.name}
-            </h1>
-            {entity.aliases && entity.aliases.length > 0 && (
-              <p class="text-sm text-[#707070] mt-1">
-                Also: {entity.aliases.join(", ")}
-              </p>
+          </header>
+
+          {entity.description && (
+            <p class="text-[18px] text-[#b9b2aa] leading-relaxed mb-8 max-w-[680px]">{entity.description}</p>
+          )}
+
+          {entity.long_form && (
+            <div class="article-prose mb-12" set:html={sanitizeHtml(entity.long_form)}></div>
+          )}
+
+          {allArticles.length > 0 && (
+            <section class="pt-8 border-t border-[#24211e]">
+              <SectionHead title="Coverage" tint={tint} seed={`${entity.slug}-cov`} count={allArticles.length} />
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-8">
+                {allArticles.map((article) => <HomeStoryCard article={article} />)}
+              </div>
+            </section>
+          )}
+
+          {allArticles.length === 0 && (
+            <div class="py-14 border-t border-[#24211e]">
+              <p class="font-editorial text-[24px] text-[#b9b2aa]">No articles yet.</p>
+              <a href="/news/" class="mt-3 inline-block text-[13px] text-[#b9b2aa] hover:text-white border-b border-[#3a3430]">Browse all news →</a>
+            </div>
+          )}
+        </div>
+
+        {/* Sidebar */}
+        <aside class="lg:pl-8 lg:border-l lg:border-[#24211e]">
+          <div class="lg:sticky lg:top-28 space-y-8">
+            {entity.external_links && entity.external_links.length > 0 && (
+              <div>
+                <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7f7871] mb-2">Links</div>
+                {entity.external_links.map((link) => (
+                  <a href={link.url} target="_blank" rel="noopener"
+                    class="group flex items-center justify-between gap-3 py-2.5 border-b border-[#1b1917] text-[14px] text-[#ede8e2] hover:text-white">
+                    <span>{link.label}</span><span class="text-[#5a544f] group-hover:text-white" aria-hidden="true">↗</span>
+                  </a>
+                ))}
+              </div>
+            )}
+
+            {entity.themes && entity.themes.length > 0 && (
+              <div>
+                <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7f7871] mb-2">Themes</div>
+                {entity.themes.map((t) => (
+                  <a href={`/themes/${t}/`} class="group flex items-center gap-2.5 py-2.5 border-b border-[#1b1917]">
+                    <RingArt variant="mini" tint={themeRingColor(t)} class="w-3 h-3 shrink-0" />
+                    <span class="font-editorial text-[18px] text-[#ede8e2] group-hover:text-white">{THEME_SHORT[t] ?? t}</span>
+                  </a>
+                ))}
+              </div>
             )}
           </div>
-        </div>
-
-        {/* Description */}
-        {entity.description && (
-          <p class="text-lg text-[#d4d4d4] leading-relaxed mb-8 max-w-2xl">
-            {entity.description}
-          </p>
-        )}
-
-        {/* Long-form */}
-        {entity.long_form && (
-          <div class="article-prose mb-12" set:html={sanitizeHtml(entity.long_form)}></div>
-        )}
-
-        {/* Articles */}
-        {allArticles.length > 0 && (
-          <section>
-            <h2 class="text-xl font-bold text-white mb-6 flex items-center gap-2">
-              Coverage
-              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-accent text-black">
-                {allArticles.length}
-              </span>
-            </h2>
-            <div class="space-y-4">
-              {allArticles.map((article) => {
-                const date = new Date(article.publish_date).toLocaleDateString("en-US", {
-                  month: "short", day: "numeric", year: "numeric",
-                });
-                return (
-                  <a
-                    href={`/news/${article.slug}/`}
-                    class="group flex gap-4 bg-background-card rounded-xl p-5 hover:bg-background-hover transition-colors"
-                  >
-                    <div class="flex-1 min-w-0">
-                      <div class="flex items-center gap-2 mb-2">
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-accent text-black">
-                          {formatLabel(article.format)}
-                        </span>
-                        {article.author_slugs?.includes(entity.slug) && (
-                          <span class="text-[10px] text-[#707070] uppercase tracking-wider">
-                            By {entity.name}
-                          </span>
-                        )}
-                      </div>
-                      <EntityHeadline title={article.title}
-                        entities={[...(article.people ?? []), ...(article.organizations ?? []), ...(article.products ?? [])]}
-                        tag="h3"
-                        class="font-bold text-white group-hover:text-accent transition-colors line-clamp-2 mb-1" />
-                      {article.subtitle && (
-                        <p class="text-sm text-[#a0a0a0] line-clamp-1">{article.subtitle}</p>
-                      )}
-                      <div class="text-xs text-[#707070] mt-2 flex items-center gap-2">
-                        <time datetime={article.publish_date}>{date}</time>
-                        {article.read_time_minutes && (
-                          <>
-                            <span>·</span>
-                            <span>{article.read_time_minutes} min read</span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                    <div class="text-[#707070] group-hover:text-accent transition-colors self-center flex-shrink-0">
-                      →
-                    </div>
-                  </a>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
-        {allArticles.length === 0 && (
-          <div class="text-center py-16">
-            <p class="text-[#a0a0a0]">No articles yet.</p>
-            <a href="/news/" class="mt-4 inline-block text-accent hover:text-accent-hover">
-              Browse all news →
-            </a>
-          </div>
-        )}
+        </aside>
       </div>
-
-      {/* Sidebar */}
-      <aside class="hidden lg:block">
-        <div class="sticky top-24 space-y-8">
-          {/* External links */}
-          {entity.external_links && entity.external_links.length > 0 && (
-            <div>
-              <div class="text-xs font-bold uppercase tracking-wider text-[#707070] mb-3">
-                Links
-              </div>
-              <div class="flex flex-col gap-2">
-                {entity.external_links.map((link) => (
-                  <a
-                    href={link.url}
-                    target="_blank"
-                    rel="noopener"
-                    class="text-sm text-accent hover:text-accent-hover transition-colors"
-                  >
-                    {link.label} →
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Themes */}
-          {entity.themes && entity.themes.length > 0 && (
-            <div>
-              <div class="text-xs font-bold uppercase tracking-wider text-[#707070] mb-3">
-                Themes
-              </div>
-              <div class="flex flex-col gap-2">
-                {entity.themes.map((t) => (
-                  <a
-                    href={`/themes/${t}/`}
-                    class="text-sm text-[#d4d4d4] hover:text-accent transition-colors"
-                  >
-                    {themeLabel(t)}
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </aside>
     </div>
   </main>
 

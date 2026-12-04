@@ -1,0 +1,29 @@
+---
+// Section heading: ring glyph, serif title, optional count and link.
+import RingArt from "@components/RingArt.astro";
+import { ringTextHex, type RingColor } from "@lib/rings";
+
+interface Props {
+  title: string;
+  tint?: RingColor;
+  seed?: string;
+  count?: number;
+  href?: string;
+  linkLabel?: string;
+  /** Heading level for document outline. */
+  as?: "h2" | "h3";
+}
+
+const { title, tint = "red", seed = title, count, href, linkLabel = "View all →", as: Tag = "h2" } = Astro.props;
+---
+
+<div class="flex items-center justify-between gap-4 mb-6">
+  <Tag class="font-editorial text-[28px] md:text-[32px] leading-[1.05] text-[#ede8e2] flex items-center gap-3">
+    <RingArt variant="glyph" seed={seed} tint={tint} class="w-[26px] h-[26px] shrink-0" />
+    <span>{title}</span>
+    {typeof count === "number" && (
+      <span class="font-sans text-[13px] font-semibold tabular-nums" style={`color:${ringTextHex(tint)}`}>{count}</span>
+    )}
+  </Tag>
+  {href && <a href={href} class="text-[12px] text-[#7f7871] hover:text-white transition-colors shrink-0">{linkLabel}</a>}
+</div>
