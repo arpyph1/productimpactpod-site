@@ -12,6 +12,8 @@ import SurveyWidget from "@components/SurveyWidget.astro";
 import StoryWidget from "@components/StoryWidget.astro";
 import { createClient } from "@supabase/supabase-js";
 import { sanitizeHtml } from "@lib/sanitize";
+import { absoluteUrl } from "@lib/assets";
+import { mergeSchema } from "@lib/schema";
 import { getActiveArticleAds, injectArticleAds } from "@lib/articleAds";
 import { timeAgo } from "@lib/utils";
 import {
@@ -107,7 +109,7 @@ const twitterShareText = `${article.title}${shareDesc ? '\n\n' + shareDesc.slice
 const linkedinSummary = shareDesc + (bullets.length > 0 ? '\n\n' + bullets.slice(0, 2).map((b: string) => '• ' + b).join('\n') : '');
 
 
-const jsonLd = article.schema_jsonld ?? {
+const generatedJsonLd = {
   "@context": "https://schema.org",
   "@type": "NewsArticle",
   headline: article.title,
@@ -115,7 +117,7 @@ const jsonLd = article.schema_jsonld ?? {
   description: article.meta_description,
   datePublished: pubISO,
   dateModified: article.last_updated ? new Date(article.last_updated).toISOString() : pubISO,
-  image: article.hero_image_url ? [article.hero_image_url] : undefined,
+  image: article.hero_image_url ? [absoluteUrl(article.hero_image_url, siteUrl)] : undefined,
   author: authorNames.map((n, i) => ({
     "@type": "Person", name: n, url: `${siteUrl}/people/${article.author_slugs[i]}/`,
     sameAs: article.author_slugs[i] === "arpy-dragffy"
@@ -124,16 +126,13 @@ const jsonLd = article.schema_jsonld ?? {
       ? ["https://www.linkedin.com/in/brittanyhobbs/"]
       : undefined,
   })),
+  // Full organization node (with logo, 600x60) is emitted site-wide by
+  // BaseLayout under this @id.
   publisher: {
     "@type": "NewsMediaOrganization",
+    "@id": `${siteUrl}/#organization`,
     name: "Product Impact",
     url: siteUrl,
-    logo: { "@type": "ImageObject", url: `${siteUrl}/logo.png`, width: 600, height: 600 },
-    sameAs: [
-      "https://www.linkedin.com/company/product-impact-podcast",
-      "https://www.youtube.com/channel/UCb1nY02YcJYZZ_XtvcIBcrw",
-      "https://productimpactpod.substack.com",
-    ],
   },
   mainEntityOfPage: { "@type": "WebPage", "@id": canonicalUrl },
   wordCount: article.word_count ?? undefined,
@@ -148,6 +147,8 @@ const jsonLd = article.schema_jsonld ?? {
   copyrightHolder: { "@type": "Organization", name: "Product Impact" },
   copyrightYear: pubDate.getFullYear(),
 };
+
+const jsonLd = mergeSchema(generatedJsonLd, article.schema_jsonld);
 
 const bcJsonLd = {
   "@context": "https://schema.org", "@type": "BreadcrumbList",
@@ -170,8 +171,8 @@ const bcJsonLd = {
   modifiedTime={article.last_updated ?? pubISO}
   articleSection={article.themes?.[0] ?? null}
   articleTags={[...(article.topics ?? []), ...(article.tags ?? [])]}
-  articleAuthor={`${siteUrl}/people/${article.author_slugs?.[0] ?? "arpy-dragffy"}`}
-  jsonLd={[jsonLd, bcJsonLd]}
+  articleAuthor={`${siteUrl}/people/${article.author_slugs?.[0] ?? "arpy-dragffy"}/`}
+  jsonLd={[...jsonLd, bcJsonLd]}
 >
   <Nav />
 

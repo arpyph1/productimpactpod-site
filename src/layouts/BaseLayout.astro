@@ -1,6 +1,7 @@
 ---
 import "../styles/global.css";
 import { getSiteConfig } from "@lib/config";
+import { absoluteUrl } from "@lib/assets";
 import { buildPublisherSchema, buildWebsiteSchema } from "@lib/publisher";
 import { getSiteSetting } from "@lib/supabase";
 
@@ -43,7 +44,7 @@ const {
 } = Astro.props;
 
 const defaultOgImage = seo.og_image || `${cfg.url}/og-default.png`;
-const fullOgImage = ogImage ?? defaultOgImage;
+const fullOgImage = absoluteUrl(ogImage || defaultOgImage, cfg.url);
 
 const publisherSchema = buildPublisherSchema(cfg);
 const websiteSchema = buildWebsiteSchema(cfg);

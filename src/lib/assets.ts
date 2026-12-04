@@ -15,3 +15,24 @@ export function normalizeImageUrl(url: string | null | undefined): string {
   if (m) return `https://raw.githubusercontent.com/${m[1]}/${m[2]}/${m[3]}/${m[4]}`;
   return url;
 }
+
+const SITE_URL = "https://productimpactpod.com";
+
+// Social cards, JSON-LD and RSS readers need absolute URLs; hero images are
+// rewritten to site-relative /hero-images/… paths at build time.
+export function absoluteUrl(url: string, base: string = SITE_URL): string {
+  if (!url) return url;
+  if (/^https?:\/\//i.test(url)) return url;
+  if (url.startsWith("//")) return `https:${url}`;
+  return `${base.replace(/\/$/, "")}/${url.replace(/^\//, "")}`;
+}
+
+const IMAGE_MIME: Record<string, string> = {
+  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
+  webp: "image/webp", gif: "image/gif", avif: "image/avif", svg: "image/svg+xml",
+};
+
+export function imageMimeType(url: string): string {
+  const ext = url.split("?")[0].split(".").pop()?.toLowerCase() ?? "";
+  return IMAGE_MIME[ext] ?? "image/jpeg";
+}

@@ -3,9 +3,13 @@ import BaseLayout from "@layouts/BaseLayout.astro";
 import Nav from "@components/Nav.astro";
 import Footer from "@components/Footer.astro";
 import { fetchPodcastEpisodes, fetchSubstackEditions } from "@lib/rss";
-import { getSiteSetting, getActiveSponsors } from "@lib/supabase";
+import { getSiteSetting, getActiveSponsors, getAllEpisodes } from "@lib/supabase";
 
 const rssEpisodes = await fetchPodcastEpisodes(50);
+// Feed GUID → on-site episode page, so cards are crawlable links.
+const episodeSlugByGuid = new Map(
+  (await getAllEpisodes()).filter((e) => e.slug).map((e) => [e.episode_guid, e.slug as string]),
+);
 const substackEditions = await fetchSubstackEditions(8);
 const siteUrl = "https://productimpactpod.com";
 
@@ -71,7 +75,21 @@ const testimonials = [
 ];
 
 const jsonLd = [
-  { "@context": "https://schema.org", "@type": "PodcastSeries", name: "Product Impact Podcast", url: `${siteUrl}/podcast`, webFeed: "https://anchor.fm/s/f32cce5c/podcast/rss" },
+  {
+    "@context": "https://schema.org",
+    "@type": "PodcastSeries",
+    "@id": `${siteUrl}/podcast/#series`,
+    name: "Product Impact Podcast",
+    alternateName: "Design of AI",
+    url: `${siteUrl}/podcast/`,
+    description: heroDescription,
+    image: rssEpisodes[0]?.imageUrl || `${siteUrl}/og-default.png`,
+    webFeed: "https://anchor.fm/s/f32cce5c/podcast/rss",
+    inLanguage: "en",
+    author: hosts.map((h: any) => ({ "@type": "Person", name: h.name, ...(h.linkedin ? { sameAs: [h.linkedin] } : {}) })),
+    publisher: { "@id": `${siteUrl}/#organization` },
+    sameAs: [show.spotify, show.apple, show.youtube].filter(Boolean),
+  },
   { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) },
 ];
 ---
@@ -159,11 +177,13 @@ const jsonLd = [
           {rssEpisodes.map((ep, i) => {
             const epLabel = ep.episodeNumber ? `EP ${ep.episodeNumber}` : "";
             const date = ep.pubDate ? new Date(ep.pubDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+            const epSlug = episodeSlugByGuid.get(ep.guid);
+            const CardTag = epSlug ? "a" : "button";
             return (
-              <button type="button" class={`group block text-left w-full ${i >= 10 ? 'hidden' : ''}`} data-ep-card data-ep-index={i} aria-label={`Open episode: ${ep.title}`}>
+              <CardTag {...(epSlug ? { href: `/episodes/${epSlug}/` } : { type: "button" })} class={`group block text-left w-full ${i >= 10 ? 'hidden' : ''}`} data-ep-card data-ep-index={i} aria-label={`Open episode: ${ep.title}`}>
                 <div class="relative aspect-square rounded-lg overflow-hidden mb-1 border border-[#1c1c1c]">
                   {ep.imageUrl ? (
-                    <img src={ep.imageUrl} alt={ep.title} class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" loading={i < 10 ? "eager" : "lazy"} />
+                    <img src={ep.imageUrl} alt={ep.title} width="300" height="300" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" loading={i === 0 ? "eager" : "lazy"} decoding="async" />
                   ) : (
                     <div class="w-full h-full bg-[#111] flex items-center justify-center"><span class="text-[22px]">🎙</span></div>
                   )}
@@ -176,7 +196,7 @@ const jsonLd = [
                 </div>
                 <h3 class="text-[10px] font-semibold text-[#ccc] group-hover:text-white leading-snug line-clamp-2 mb-0.5 transition-colors">{ep.title}</h3>
                 <div class="text-[8px] text-[#555]">{date}</div>
-              </button>
+              </CardTag>
             );
           })}
         </div>
@@ -586,7 +606,11 @@ const jsonLd = [
     }
 
     document.querySelectorAll('[data-ep-card]').forEach(function(btn) {
-      btn.addEventListener('click', function() {
+      btn.addEventListener('click', function(e) {
+        // Cards are real links for crawlers and new-tab clicks; a plain
+        // click opens the in-page modal instead.
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
+        e.preventDefault();
         var idx = parseInt(btn.getAttribute('data-ep-index') || '0', 10);
         openModal(idx);
       });

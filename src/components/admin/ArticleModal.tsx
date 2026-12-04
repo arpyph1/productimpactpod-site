@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { markQuoteAttributions } from "../../lib/quotes";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 interface Props {
@@ -541,7 +542,7 @@ export default function ArticleModal({ supabase, article, onClose, onSaved }: Pr
 
               {tab === "preview" && (
                 <div className="min-h-[400px] bg-[#111] border border-[#222] rounded-lg p-8">
-                  <div className="article-prose max-w-3xl" dangerouslySetInnerHTML={{ __html: form.content_html }} />
+                  <div className="article-prose max-w-3xl" dangerouslySetInnerHTML={{ __html: markQuoteAttributions(form.content_html ?? "") }} />
                 </div>
               )}
             </div>

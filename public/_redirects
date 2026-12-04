@@ -40,6 +40,11 @@
 /news/feed          /news/rss.xml                  301
 /news/feed.xml      /news/rss.xml                  301
 
+# Podcast feed — the audio feed is hosted by Anchor/Spotify for Creators.
+# A real 302 (a static-build endpoint can only emit a meta-refresh HTML
+# page, which podcast apps and feed readers don't follow).
+/podcast/rss.xml    https://anchor.fm/s/f32cce5c/podcast/rss      302
+
 # Sitemap canonicalisation
 /sitemap            /sitemap.xml                   301
 /sitemap_index.xml  /sitemap.xml                   301

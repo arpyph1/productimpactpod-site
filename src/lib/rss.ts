@@ -10,9 +10,18 @@ const SUBSTACK_URL =
   import.meta.env.PUBLIC_SUBSTACK_URL ??
   "https://productimpactpod.substack.com";
 
+let _allEpisodes: Promise<PodcastEpisode[]> | null = null;
+
+// The whole feed, fetched once per build and shared by every page.
+export function fetchAllPodcastEpisodes(): Promise<PodcastEpisode[]> {
+  if (!_allEpisodes) {
+    _allEpisodes = getPodcastEpisodes(PODCAST_FEED_URL, Number.MAX_SAFE_INTEGER).then((r) => r.episodes);
+  }
+  return _allEpisodes;
+}
+
 export async function fetchPodcastEpisodes(count = 12): Promise<PodcastEpisode[]> {
-  const result = await getPodcastEpisodes(PODCAST_FEED_URL, count);
-  return result.episodes;
+  return (await fetchAllPodcastEpisodes()).slice(0, count);
 }
 
 export async function fetchSubstackEditions(count = 3): Promise<SubstackPost[]> {
