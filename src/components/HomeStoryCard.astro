@@ -1,0 +1,40 @@
+---
+// Story card for the homepage: theme-coloured top rule, photo with a ring
+// corner in the theme colour (ring art when there is no photo), kicker,
+// serif headline.
+import EntityHeadline from "@components/EntityHeadline.astro";
+import RingArt from "@components/RingArt.astro";
+import { formatLabel, authorDisplayName, type ArticleSummary } from "@lib/supabase";
+import { themeRingColor, ringHex, ringTextHex, THEME_SHORT } from "@lib/rings";
+import { timeAgo } from "@lib/utils";
+
+export interface Props {
+  article: ArticleSummary;
+  /** "time" shows relative publish time; "author" shows the byline. */
+  meta?: "time" | "author";
+}
+
+const { article: a, meta = "time" } = Astro.props;
+const theme = a.themes?.[0];
+const tint = themeRingColor(theme);
+const entities = [...(a.people ?? []), ...(a.organizations ?? []), ...(a.products ?? [])];
+const kicker = (theme && THEME_SHORT[theme]) || formatLabel(a.format);
+const metaText = meta === "author" ? authorDisplayName(a.author_slugs?.[0] ?? "") : timeAgo(a.publish_date);
+---
+
+<a href={`/news/${a.slug}/`} class="hs-card group block pt-4 border-t-2" style={`border-color:${ringHex(tint)}`}>
+  <div class="relative aspect-[16/9] overflow-hidden bg-[#151413] mb-4">
+    {a.hero_image_url ? (
+      <img src={a.hero_image_url} alt={a.hero_image_alt ?? a.title} class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" loading="lazy" decoding="async" width="640" height="360" />
+    ) : (
+      <RingArt variant="cover" seed={a.slug} tint={tint} calm class="absolute inset-0 w-full h-full scale-[1.6]" />
+    )}
+    {a.hero_image_url && (
+      <RingArt variant="corner" seed={a.slug} tint={tint} class="absolute right-0 bottom-0 w-[38%] max-w-[120px] h-auto" />
+    )}
+  </div>
+  <span class="block text-[11px] font-semibold uppercase tracking-[0.14em]" style={`color:${ringTextHex(tint)}`}>{kicker}</span>
+  <EntityHeadline title={a.title} entities={entities} tag="h3" accent={ringTextHex(tint)} autoPick={false}
+    class="font-editorial text-[22px] leading-[1.15] text-[#ede8e2] mt-2 group-hover:text-white transition-colors" />
+  <div class="text-[12px] text-[#7f7871] mt-2">{metaText}</div>
+</a>
