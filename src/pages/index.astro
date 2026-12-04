@@ -5,7 +5,7 @@ import Footer from "@components/Footer.astro";
 import EntityHeadline from "@components/EntityHeadline.astro";
 import {
   getAllArticles, getAllThemes,
-  formatLabel, authorDisplayName, getSiteSetting, getActiveSponsors,
+  formatLabel, authorDisplayName, getSiteSetting, getActiveSponsors, getAllEpisodes,
 } from "@lib/supabase";
 import { fetchPodcastEpisodes, fetchSubstackEditions } from "@lib/rss";
 import { sanitizeHtml } from "@lib/sanitize";
@@ -14,6 +14,9 @@ import { normalizeImageUrl } from "@lib/assets";
 
 const articles = await getAllArticles();
 const rssEpisodes = await fetchPodcastEpisodes(12);
+const episodeSlugByGuid = new Map(
+  (await getAllEpisodes()).filter((e) => e.slug).map((e) => [e.episode_guid, e.slug as string]),
+);
 const substackEditions = await fetchSubstackEditions(3);
 const siteUrl = "https://productimpactpod.com";
 
@@ -377,9 +380,11 @@ const jsonLd = {
           {rssEpisodes.slice(0, 4).map((ep) => {
             const epLabel = ep.episodeNumber ? `EP ${ep.episodeNumber}` : "";
             const date = ep.pubDate ? new Date(ep.pubDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+            const epSlug = episodeSlugByGuid.get(ep.guid);
+            const CardTag = epSlug ? "a" : "button";
             return (
-              <button
-                type="button"
+              <CardTag
+                {...(epSlug ? { href: `/episodes/${epSlug}/` } : { type: "button" })}
                 class="ep-modal-trigger group block w-full text-left rounded-xl overflow-hidden border border-[#161616] hover:border-[#282828] transition-all bg-[#0c0c0c] cursor-pointer"
                 data-title={ep.title}
                 data-desc={ep.fullDescriptionHtml || ep.description}
@@ -407,7 +412,7 @@ const jsonLd = {
                   <h3 class="text-[12px] font-semibold text-[#ccc] group-hover:text-white leading-snug line-clamp-2 mb-1 transition-colors">{ep.title}</h3>
                   <div class="text-[10px] text-[#555]">{date}</div>
                 </div>
-              </button>
+              </CardTag>
             );
           })}
         </div>
@@ -872,7 +877,10 @@ const jsonLd = {
   var closeBtn = document.getElementById('ep-modal-close');
   if (modal && closeBtn) {
     document.querySelectorAll('.ep-modal-trigger').forEach(function(btn) {
-      btn.addEventListener('click', function() {
+      btn.addEventListener('click', function(e) {
+        // Real link for crawlers/new tabs; plain click opens the modal.
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
+        e.preventDefault();
         var title = btn.getAttribute('data-title') || '';
         var desc = btn.getAttribute('data-desc') || '';
         var audio = btn.getAttribute('data-audio') || '';

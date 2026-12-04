@@ -23,7 +23,7 @@ export function buildPublisherSchema(cfg: SiteConfig) {
     founder: cfg.hosts.slice(0, 1).map(h => ({
       "@type": "Person",
       name: h.name,
-      url: `${cfg.url}/people/${h.slug}`,
+      url: `${cfg.url}/people/${h.slug}/`,
     })),
     publishingPrinciples: `${cfg.url}/about#editorial-standards`,
     actionableFeedbackPolicy: `${cfg.url}/about#corrections`,
@@ -62,13 +62,5 @@ export function buildWebsiteSchema(cfg: SiteConfig) {
     description: cfg.description,
     publisher: { "@id": `${cfg.url}/#organization` },
     inLanguage: cfg.language,
-    potentialAction: {
-      "@type": "SearchAction",
-      target: {
-        "@type": "EntryPoint",
-        urlTemplate: `${cfg.url}/news?q={search_term_string}`,
-      },
-      "query-input": "required name=search_term_string",
-    },
   };
 }

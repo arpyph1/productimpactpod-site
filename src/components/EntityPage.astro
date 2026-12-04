@@ -6,6 +6,7 @@ import Nav from "@components/Nav.astro";
 import Footer from "@components/Footer.astro";
 import { formatLabel, themeLabel, type Entity, type ArticleSummary } from "@lib/supabase";
 import { sanitizeHtml } from "@lib/sanitize";
+import { mergeSchema } from "@lib/schema";
 import EntityHeadline from "@components/EntityHeadline.astro";
 
 interface Props {
@@ -41,9 +42,9 @@ const entityTypeLabel: Record<Entity["type"], string> = {
   source:       "Source",
 };
 
-const canonicalUrl = `${siteUrl}/${entityTypePlural[entity.type]}/${entity.slug}`;
+const canonicalUrl = `${siteUrl}/${entityTypePlural[entity.type]}/${entity.slug}/`;
 
-const entityJsonLd = entity.schema_jsonld ?? {
+const generatedEntityJsonLd = {
   "@context": "https://schema.org",
   "@type":
     entity.type === "person"
@@ -58,6 +59,8 @@ const entityJsonLd = entity.schema_jsonld ?? {
     ? { sameAs: entity.external_links.map((l) => l.url) }
     : {}),
 };
+
+const entityJsonLd = mergeSchema(generatedEntityJsonLd, entity.schema_jsonld);
 
 const breadcrumbJsonLd = {
   "@context": "https://schema.org",
@@ -85,7 +88,7 @@ const isThinPage = !entity.long_form && allArticles.length < 3;
   title={`${entity.name} | Product Impact`}
   description={entity.description ?? `${entity.name} — coverage and analysis on Product Impact.`}
   canonicalUrl={canonicalUrl}
-  jsonLd={[entityJsonLd, breadcrumbJsonLd]}
+  jsonLd={[...entityJsonLd, breadcrumbJsonLd]}
   noindex={isThinPage}
 >
   <Nav />

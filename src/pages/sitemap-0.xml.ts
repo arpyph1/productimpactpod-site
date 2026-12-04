@@ -12,6 +12,7 @@ import {
   getAllTopics,
   getAllTags,
   getAllEntitiesByType,
+  getAllEpisodes,
   type Entity,
 } from "@lib/supabase";
 
@@ -75,8 +76,10 @@ function urlEntry(path: string, lastmod?: string, priority?: number, changefreq?
   return `  <url>\n${parts.join("\n")}\n  </url>`;
 }
 
+// lastmod is only emitted where a real modification date exists (articles,
+// episodes). Stamping every URL with the build date teaches Google to
+// ignore lastmod for the whole sitemap.
 export const GET: APIRoute = async () => {
-  const today = new Date().toISOString().slice(0, 10);
 
   // Articles — everything published gets indexed.
   const articles = await getAllArticles();
@@ -122,35 +125,41 @@ export const GET: APIRoute = async () => {
   const entries: string[] = [];
 
   for (const s of STATIC_PATHS) {
-    entries.push(urlEntry(s.path, today, s.priority, s.changefreq));
+    entries.push(urlEntry(s.path, undefined, s.priority, s.changefreq));
   }
 
   // Themes — eight canonical slugs, all hand-curated.
   for (const slug of THEME_SLUGS) {
-    entries.push(urlEntry(`/themes/${slug}/`, today, 0.7, "weekly"));
+    entries.push(urlEntry(`/themes/${slug}/`, undefined, 0.7, "weekly"));
   }
 
   // Format hubs surfaced in primary nav. Other format pages stay out of the
   // sitemap because they're noindex by default (thin or rarely-updated).
   const NAV_FORMATS = ["playbook", "feature", "case-study", "release-note"];
   for (const f of NAV_FORMATS) {
-    entries.push(urlEntry(`/news/format/${f}/`, today, 0.6, "weekly"));
+    entries.push(urlEntry(`/news/format/${f}/`, undefined, 0.6, "weekly"));
   }
 
   // Articles
   for (const a of articles) {
-    const lastmod = (a.last_updated ?? a.publish_date ?? today).slice(0, 10);
+    const lastmod = (a.last_updated ?? a.publish_date)?.slice(0, 10);
     entries.push(urlEntry(`/news/${a.slug}/`, lastmod, 0.8, "weekly"));
+  }
+
+  // Episode detail pages
+  for (const ep of await getAllEpisodes()) {
+    if (!ep.slug) continue;
+    entries.push(urlEntry(`/episodes/${ep.slug}/`, ep.published_at?.slice(0, 10), 0.7, "monthly"));
   }
 
   // Entities — only the ones above the thin-page threshold.
   for (const e of indexableEntities) {
-    entries.push(urlEntry(`/${ENTITY_TYPE_PATHS[e.type]}/${e.slug}/`, today, 0.5, "monthly"));
+    entries.push(urlEntry(`/${ENTITY_TYPE_PATHS[e.type]}/${e.slug}/`, undefined, 0.5, "monthly"));
   }
 
   // Topics + tags hubs (multi-article only).
-  for (const t of topics) entries.push(urlEntry(`/topics/${t.slug}/`, today, 0.4, "monthly"));
-  for (const t of tags)   entries.push(urlEntry(`/tags/${t.slug}/`,   today, 0.4, "monthly"));
+  for (const t of topics) entries.push(urlEntry(`/topics/${t.slug}/`, undefined, 0.4, "monthly"));
+  for (const t of tags)   entries.push(urlEntry(`/tags/${t.slug}/`,   undefined, 0.4, "monthly"));
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

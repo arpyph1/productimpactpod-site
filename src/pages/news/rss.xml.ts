@@ -2,6 +2,7 @@
 // Includes <media:content> for hero images and <dc:creator> for author attribution.
 
 import { getAllArticlesWithContent, authorDisplayName } from "@lib/supabase";
+import { absoluteUrl, imageMimeType } from "@lib/assets";
 
 function esc(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -20,11 +21,12 @@ export async function GET() {
       const categories = [...(a.themes ?? []), ...(a.topics ?? [])]
         .map((c) => `      <category>${esc(c)}</category>`)
         .join("\n");
-      const mediaTag = a.hero_image_url
-        ? `      <media:content url="${esc(a.hero_image_url)}" medium="image" />\n      <media:thumbnail url="${esc(a.hero_image_url)}" />`
+      const heroUrl = a.hero_image_url ? absoluteUrl(a.hero_image_url, siteUrl) : null;
+      const mediaTag = heroUrl
+        ? `      <media:content url="${esc(heroUrl)}" medium="image" type="${imageMimeType(heroUrl)}" />\n      <media:thumbnail url="${esc(heroUrl)}" />`
         : "";
-      const enclosureTag = a.hero_image_url
-        ? `      <enclosure url="${esc(a.hero_image_url)}" type="image/jpeg" length="0" />`
+      const enclosureTag = heroUrl
+        ? `      <enclosure url="${esc(heroUrl)}" type="${imageMimeType(heroUrl)}" length="0" />`
         : "";
 
       return `    <item>
