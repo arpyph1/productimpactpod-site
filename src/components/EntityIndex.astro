@@ -6,6 +6,9 @@ import BaseLayout from "@layouts/BaseLayout.astro";
 import Nav from "@components/Nav.astro";
 import Footer from "@components/Footer.astro";
 import type { Entity } from "@lib/supabase";
+import RingArt from "@components/RingArt.astro";
+import Crumbs from "@components/Crumbs.astro";
+import { themeRingColor, ringHex, ringTextHex } from "@lib/rings";
 
 interface Props {
   entities: Entity[];
@@ -72,70 +75,63 @@ const sortedGroups = [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b
 <BaseLayout title={title} description={description} canonicalUrl={`${siteUrl}${path}`} jsonLd={collectionJsonLd} noindex={true}>
   <Nav />
 
-  <main class="container-wide py-16">
-    <header class="mb-12">
-      <h1 class="text-5xl md:text-7xl font-extrabold uppercase tracking-tight text-white mb-4">
-        <slot name="heading">{title.split(" | ")[0]}</slot>
-      </h1>
-      <p class="text-lg text-[#d4d4d4] max-w-2xl">{lead}</p>
-    </header>
+  <main class="bg-[#0c0b0a]">
+    <RingArt variant="stripe" seed={`index-${type}`} height={6} class="block w-full h-[6px]" />
+    <div class="max-w-[1200px] mx-auto px-4 md:px-6 pt-8 pb-14">
+      <Crumbs items={[{ label: "Home", href: "/" }, { label: title.split(" | ")[0] }]} />
+      <header class="mt-8 mb-10 max-w-[680px]">
+        <h1 class="font-editorial text-[52px] leading-[0.98] md:text-[80px] md:leading-[0.95] tracking-[-0.02em] text-[#ede8e2]">
+          <slot name="heading">{title.split(" | ")[0]}</slot>
+        </h1>
+        <p class="text-[17px] text-[#b9b2aa] leading-relaxed mt-4">{lead}</p>
+      </header>
 
-    {entities.length === 0 ? (
-      <div class="text-center py-24">
-        <p class="text-xl text-[#a0a0a0]">No {typePlural[type]} indexed yet.</p>
-      </div>
-    ) : (
-      <>
-        <nav aria-label="Jump to letter" class="flex flex-wrap gap-1.5 mb-10 pb-6 border-b border-[#2a2a2a]">
-          {sortedGroups.map(([letter]) => (
-            <a
-              href={`#letter-${letter}`}
-              class="w-8 h-8 flex items-center justify-center rounded-md text-sm font-bold text-[#d4d4d4] bg-background-card hover:bg-background-hover hover:text-accent transition-colors"
-            >
-              {letter}
-            </a>
-          ))}
-        </nav>
-
-        <div class="space-y-10">
-          {sortedGroups.map(([letter, list]) => (
-            <section id={`letter-${letter}`}>
-              <h2 class="text-3xl font-extrabold text-accent mb-5 border-b border-[#2a2a2a] pb-2">
-                {letter}
-              </h2>
-              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                {list.map((e) => (
-                  <a
-                    href={`${path}/${e.slug}`}
-                    class="group flex items-start gap-3 p-3 rounded-lg bg-background-card hover:bg-background-hover transition-colors"
-                  >
-                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-accent to-[#8a3a28] flex items-center justify-center flex-shrink-0">
-                      <span class="text-white font-bold text-sm">
-                        {e.name.charAt(0).toUpperCase()}
-                      </span>
-                    </div>
-                    <div class="flex-1 min-w-0">
-                      <div class="font-semibold text-white group-hover:text-accent transition-colors truncate">
-                        {e.name}
-                      </div>
-                      {e.description && (
-                        <div class="text-xs text-[#a0a0a0] line-clamp-2 mt-0.5 leading-snug">
-                          {e.description}
-                        </div>
-                      )}
-                    </div>
-                  </a>
-                ))}
-              </div>
-            </section>
-          ))}
+      {entities.length === 0 ? (
+        <div class="py-20 border-t border-[#24211e]">
+          <p class="font-editorial text-[26px] text-[#b9b2aa]">No {typePlural[type]} indexed yet.</p>
         </div>
+      ) : (
+        <>
+          <nav aria-label="Jump to letter" class="flex flex-wrap gap-1.5 mb-10 pb-6 border-b border-[#24211e]">
+            {sortedGroups.map(([letter]) => (
+              <a href={`#letter-${letter}`}
+                class="w-9 h-9 flex items-center justify-center rounded-full border border-[#24211e] font-editorial text-[18px] text-[#b9b2aa] hover:text-white hover:border-[#7f7871] transition-colors">
+                {letter}
+              </a>
+            ))}
+          </nav>
 
-        <p class="text-sm text-[#707070] italic mt-12 pt-6 border-t border-[#2a2a2a]">
-          {entities.length} {typePlural[type]} indexed.
-        </p>
-      </>
-    )}
+          <div class="space-y-12">
+            {sortedGroups.map(([letter, list]) => (
+              <section id={`letter-${letter}`} class="scroll-mt-28">
+                <h2 class="font-editorial text-[44px] leading-none text-[#ede8e2] mb-4 pb-3 border-b border-[#24211e]">{letter}</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8">
+                  {list.map((e) => {
+                    const tint = themeRingColor(e.themes?.[0]);
+                    return (
+                      <a href={`${path}/${e.slug}`} class="group flex items-start gap-3.5 py-3.5 border-b border-[#1b1917]">
+                        <span class="w-10 h-10 rounded-full flex items-center justify-center shrink-0 font-editorial text-[19px]"
+                          style={`border:2px solid ${ringHex(tint)};color:${ringTextHex(tint)}`}>
+                          {e.name.charAt(0).toUpperCase()}
+                        </span>
+                        <span class="flex-1 min-w-0">
+                          <span class="block font-editorial text-[20px] leading-[1.15] text-[#ede8e2] group-hover:text-white transition-colors truncate">{e.name}</span>
+                          {e.description && <span class="block text-[12.5px] text-[#7f7871] line-clamp-2 mt-0.5 leading-snug">{e.description}</span>}
+                        </span>
+                      </a>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
+          </div>
+
+          <p class="text-[12px] text-[#5a544f] mt-12 pt-6 border-t border-[#24211e]">
+            {entities.length} {typePlural[type]} indexed.
+          </p>
+        </>
+      )}
+    </div>
   </main>
 
   <Footer />

@@ -1,0 +1,33 @@
+---
+// Photo, logo or initial inside a ring frame in the entity colour.
+import RingHero from "@components/RingHero.astro";
+import { ringTextHex, type RingColor } from "@lib/rings";
+
+interface Props {
+  name: string;
+  image?: string | null;
+  seed?: string;
+  tint?: RingColor;
+  /** Pixel size of the whole frame. */
+  size?: number;
+  /** Logos sit on a light tile and are contained, photos are cropped. */
+  kind?: "photo" | "logo";
+}
+
+const { name, image, seed = name, tint = "red", size = 112, kind = "photo" } = Astro.props;
+const inner = Math.round(size * 0.78);
+const initial = (name.trim()[0] ?? "?").toUpperCase();
+---
+
+<div class="relative shrink-0" style={`width:${size}px;height:${size}px`}>
+  <RingHero variant="frame" seed={seed} tint={tint} class="absolute inset-0 w-full h-full" />
+  <div class="absolute rounded-full overflow-hidden flex items-center justify-center"
+    style={`width:${inner}px;height:${inner}px;left:${(size - inner) / 2}px;top:${(size - inner) / 2}px;background:${kind === "logo" ? "#ede8e2" : "#151413"}`}>
+    {image ? (
+      <img src={image} alt={kind === "logo" ? `${name} logo` : name} width={inner} height={inner}
+        class={kind === "logo" ? "w-[70%] h-[70%] object-contain" : "w-full h-full object-cover"} loading="lazy" decoding="async" />
+    ) : (
+      <span class="font-editorial leading-none" style={`font-size:${Math.round(inner * 0.5)}px;color:${ringTextHex(tint)}`}>{initial}</span>
+    )}
+  </div>
+</div>
