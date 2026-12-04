@@ -16,6 +16,7 @@ export interface SubstackPost {
 }
 
 import { STRIP_HTML, decodeHtmlEntities, extractTag } from "./xml-utils";
+import { safeHttpUrl, plainText } from "./assets";
 
 /**
  * Fetch Substack feed at build time. Returns up to `limit` most-recent posts.
@@ -58,12 +59,12 @@ export async function getSubstackPosts(
   const posts: SubstackPost[] = [];
 
   for (const block of itemBlocks.slice(0, limit)) {
-    const title = decodeHtmlEntities(extractTag(block, "title"));
+    const title = plainText(decodeHtmlEntities(extractTag(block, "title")));
 
     // <link> — Substack uses bare URL not <link>...</link> sometimes
     let link = extractTag(block, "link");
     if (!link) link = extractTag(block, "guid");
-    link = link.trim();
+    link = safeHttpUrl(link);
 
     const pubRaw = extractTag(block, "pubDate");
     let pubDate = "";
