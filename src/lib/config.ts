@@ -86,8 +86,8 @@ const DEFAULTS: SiteConfig = {
   name: "Product Impact",
   alternateName: "Product Impact Podcast",
   url: "https://productimpactpod.com",
-  tagline: "AI product impact — news, releases, and case studies.",
-  description: "AI product impact — independent news, analysis, and case studies covering the AI products reshaping industries.",
+  tagline: "AI Strategy News & Career Growth for Product Teams",
+  description: "AI strategy news and career growth for product teams — independent analysis, playbooks, and research for designers, researchers, and PMs building with AI.",
   foundingDate: "2024",
   language: "en-US",
   logoUrl: "/logo.png",
@@ -171,7 +171,7 @@ const DEFAULTS: SiteConfig = {
   },
 
   footer: {
-    tagline: "AI product impact — news, releases, and case studies.",
+    tagline: "AI Strategy News & Career Growth for Product Teams",
     copyright: "Product Impact",
   },
 };

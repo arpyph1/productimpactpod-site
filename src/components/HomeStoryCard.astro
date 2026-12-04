@@ -12,9 +12,11 @@ export interface Props {
   article: ArticleSummary;
   /** "time" shows relative publish time; "author" shows the byline. */
   meta?: "time" | "author";
+  /** "lg" for 3-column grids: bigger headline and the dek. */
+  size?: "md" | "lg";
 }
 
-const { article: a, meta = "time" } = Astro.props;
+const { article: a, meta = "time", size = "md" } = Astro.props;
 const theme = a.themes?.[0];
 const tint = themeRingColor(theme);
 const entities = [...(a.people ?? []), ...(a.organizations ?? []), ...(a.products ?? [])];
@@ -35,6 +37,7 @@ const metaText = meta === "author" ? authorDisplayName(a.author_slugs?.[0] ?? ""
   </div>
   <span class="block text-[11px] font-semibold uppercase tracking-[0.14em]" style={`color:${ringTextHex(tint)}`}>{kicker}</span>
   <EntityHeadline title={a.title} entities={entities} tag="h3" accent={ringTextHex(tint)} autoPick={false}
-    class="font-editorial text-[22px] leading-[1.15] text-[#ede8e2] mt-2 group-hover:text-white transition-colors" />
+    class={`font-editorial ${size === "lg" ? "text-[26px] md:text-[28px] leading-[1.1]" : "text-[22px] leading-[1.15]"} text-[#ede8e2] mt-2 group-hover:text-white transition-colors`} />
+  {size === "lg" && a.subtitle && <p class="text-[14px] text-[#7f7871] leading-relaxed mt-2 line-clamp-2">{a.subtitle}</p>}
   <div class="text-[12px] text-[#7f7871] mt-2">{metaText}</div>
 </a>

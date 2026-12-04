@@ -36,7 +36,7 @@ export async function GET() {
   <channel>
     <title>Product Impact</title>
     <link>${siteUrl}</link>
-    <description>AI product impact — news, releases, and case studies.</description>
+    <description>AI Strategy News & Career Growth for Product Teams</description>
     <language>en-us</language>
     <lastBuildDate>${now}</lastBuildDate>
     <atom:link href="${siteUrl}/rss.xml" rel="self" type="application/rss+xml" />
