@@ -3,14 +3,17 @@ import BaseLayout from "@layouts/BaseLayout.astro";
 import Nav from "@components/Nav.astro";
 import Footer from "@components/Footer.astro";
 import EntityHeadline from "@components/EntityHeadline.astro";
+import RingArt from "@components/RingArt.astro";
+import HomeStoryCard from "@components/HomeStoryCard.astro";
 import {
-  getAllArticles, getAllThemes,
+  getAllArticles,
   formatLabel, authorDisplayName, getSiteSetting, getActiveSponsors, getAllEpisodes,
 } from "@lib/supabase";
 import { fetchPodcastEpisodes, fetchSubstackEditions } from "@lib/rss";
 import { sanitizeHtml } from "@lib/sanitize";
 import { timeAgo } from "@lib/utils";
 import { normalizeImageUrl } from "@lib/assets";
+import { themeRingColor, ringHex, ringTextHex, THEME_SHORT, type RingColor } from "@lib/rings";
 
 const articles = await getAllArticles();
 const rssEpisodes = await fetchPodcastEpisodes(12);
@@ -59,13 +62,17 @@ if (needsEngagement) {
 }
 
 
+// Lead story + four top stories: admin-flagged lead stories first, then newest.
 const leadStories = articles.filter((a) => a.is_lead_story);
-const carouselArticles = leadStories.length > 0 ? leadStories.slice(0, 8) : articles.slice(0, 6);
+const leadPool = [...leadStories, ...articles.filter((a) => !a.is_lead_story)];
+const heroShown = sectionEnabled("hero", "show_hero");
+const leadArticle = heroShown ? leadPool[0] : undefined;
+const topStories = heroShown ? leadPool.slice(1, 5) : [];
 
 // Running exclusion set — prevents the same article appearing in multiple sections.
-const shownSlugs = new Set<string>(carouselArticles.map((a) => a.slug));
+const shownSlugs = new Set<string>([leadArticle, ...topStories].filter(Boolean).map((a) => a!.slug));
 
-const latestArticles = articles.filter((a) => !shownSlugs.has(a.slug)).slice(0, 5);
+const latestArticles = articles.filter((a) => !shownSlugs.has(a.slug)).slice(0, 4);
 latestArticles.forEach((a) => shownSlugs.add(a.slug));
 
 function filterArticlesExcluding(sectionId: string): typeof articles {
@@ -93,11 +100,63 @@ const featuredLabel = findSection("featured")?.label ?? "Featured Reading";
 const featuredArticles = articles.filter((a) => !shownSlugs.has(a.slug)).slice(0, 4);
 featuredArticles.forEach((a) => shownSlugs.add(a.slug));
 
+const evergreenSlugs: string[] = hp.evergreen_slugs ?? [];
+const evergreenArticles = evergreenSlugs.length > 0
+  ? articles.filter((a: any) => evergreenSlugs.includes(a.slug)).slice(0, 4)
+  : [];
+const evergreenLabel = findSection("evergreen")?.label ?? hp.evergreen_title ?? "Featured Reading";
+
 const vertical2Articles = filterArticlesExcluding("vertical2").slice(0, 5);
+
+// Podcast: newest episode sits in the lead section; the row shows the next five.
+type FeedEpisode = (typeof rssEpisodes)[number];
+const heroEpisode: FeedEpisode | undefined = rssEpisodes[0];
+const podcastEpisodes = rssEpisodes.slice(heroShown ? 1 : 0, (heroShown ? 1 : 0) + 5);
+const COVER_TINTS: RingColor[] = ["green", "purple", "yellow", "rust", "sky"];
+const PLATFORMS = [
+  { name: "Spotify", url: "https://open.spotify.com/show/3O11vQKPpKI5ZlJhdRGwnf" },
+  { name: "Apple", url: "https://podcasts.apple.com/us/podcast/product-impact-podcast-formerly-design-of-ai/id1734499859" },
+  { name: "YouTube", url: "https://www.youtube.com/channel/UCb1nY02YcJYZZ_XtvcIBcrw" },
+];
+
+// Episode cards link to the on-site episode page (or /podcast/) so they're
+// crawlable; a plain click opens the in-page modal from these data attributes.
+function episodeAttrs(ep: FeedEpisode) {
+  const slug = episodeSlugByGuid.get(ep.guid);
+  return {
+    href: slug ? `/episodes/${slug}/` : "/podcast/",
+    "data-title": ep.title,
+    "data-desc": ep.fullDescriptionHtml || ep.description,
+    "data-audio": ep.audioUrl,
+    "data-image": ep.imageUrl,
+    "data-date": ep.pubDate ? new Date(ep.pubDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "",
+    "data-ep": ep.episodeNumber ? `EP ${ep.episodeNumber}` : "",
+    "data-link": ep.link,
+    "data-duration": ep.duration,
+  };
+}
+const heroEpisodeHref = heroEpisode ? episodeAttrs(heroEpisode).href : "/podcast/";
+
+// Theme tiles: each ring shows that theme's share of coverage.
+const themeCounts = Object.keys(THEME_SHORT).map((slug) => ({
+  slug,
+  name: THEME_SHORT[slug],
+  tint: themeRingColor(slug),
+  count: articles.filter((a) => a.themes?.includes(slug)).length,
+}));
+const maxThemeCount = Math.max(1, ...themeCounts.map((t) => t.count));
+const themeTiles = themeCounts.map((t) => ({ ...t, share: t.count / maxThemeCount }));
+
+const RESOURCES: Array<{ title: string; desc: string; type: string; tint: RingColor }> = [
+  { title: "AI Product Impact Measurement Framework", desc: "How to measure the real-world impact of AI products across adoption, value, and organizational change.", type: "Framework", tint: "red" },
+  { title: "Enterprise AI Adoption Barriers Report 2026", desc: "Research into why 80%+ of enterprise AI deployments fail to deliver measurable value at the behavioral layer.", type: "Report", tint: "purple" },
+  { title: "The Physical AI Product Design Playbook", desc: "Design principles for AI hardware products — from Robert Brunner's insights on trust, simplicity, and human-object relationships.", type: "Playbook", tint: "sky" },
+  { title: "Agentic AI Product Strategy Guide", desc: "How product teams should think about autonomous agents, multi-agent orchestration, and the shift from tools to teammates.", type: "Guide", tint: "orange" },
+];
 
 // Partners — managed in Admin → Partners (sponsors table). The built-in
 // defaults below are only used when the CMS has no active sponsors.
-const PARTNER_COLORS = ["#ff6b4a", "#9b7bff", "#f5a623", "#6bbf71"];
+const PARTNER_TINTS: RingColor[] = ["red", "purple", "orange", "green"];
 const defaultPartners = [
   {
     name: "PH1",
@@ -105,7 +164,6 @@ const defaultPartners = [
     cta: "",
     url: "https://ph1.ca",
     logoUrl: "/ph1-logo.png",
-    color: "#ff6b4a",
   },
   {
     name: "AI Value Acceleration",
@@ -113,12 +171,11 @@ const defaultPartners = [
     cta: "",
     url: "https://aivalueacceleration.com/",
     logoUrl: "https://aivalueacceleration.com/assets/logo-horizontal-dark-bg-B7ZF_V6_.png",
-    color: "#9b7bff",
   },
 ];
 const cmsSponsors = await getActiveSponsors();
 const sponsorPartners = cmsSponsors.length
-  ? cmsSponsors.map((s, i) => ({ ...s, cta: "", color: PARTNER_COLORS[i % PARTNER_COLORS.length] }))
+  ? cmsSponsors.map((s) => ({ ...s, cta: "" }))
   : defaultPartners;
 const partners = [
   ...sponsorPartners,
@@ -128,7 +185,6 @@ const partners = [
     cta: "",
     url: "/partnerships/",
     logoUrl: "",
-    color: "#4ab8c9",
   },
 ];
 
@@ -147,610 +203,400 @@ const jsonLd = {
 >
   <Nav />
 
-  {/* ── Identity anchor — always visible, tells new visitors who this is for ── */}
-  <div class="border-b border-[#161616] bg-[#080808]">
-    <div class="max-w-[1200px] mx-auto px-4 md:px-6 py-2.5 flex items-center justify-between gap-4">
-      <p class="text-[13px] text-[#666] leading-snug">
+  {/* ── Identity line + newest episode ── */}
+  <div class="bg-[#0c0b0a]">
+    <div class="max-w-[1200px] mx-auto px-4 md:px-6 py-2.5 flex items-center justify-between gap-4 text-[12px]">
+      <p class="text-[#7f7871] leading-snug">
         {hp.tagline || "Independent analysis and strategy for product builders navigating the AI era."}
       </p>
-      <a href="https://productimpactpod.substack.com" target="_blank" rel="noopener"
-        class="hidden sm:inline-flex items-center gap-1 text-[12px] font-semibold text-[#ff6b4a] hover:text-[#ff8566] transition-colors shrink-0">
-        Subscribe free
-        <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-      </a>
+      {heroEpisode && (
+        <a href={heroEpisodeHref} class="hidden md:inline-flex items-center gap-2 text-[#b9b2aa] hover:text-white transition-colors shrink-0">
+          <RingArt variant="mini" tint="red" class="w-3 h-3" />
+          <span class="text-[#7f7871]">New episode:</span>
+          <span class="max-w-[360px] truncate">{heroEpisode.title}</span>
+        </a>
+      )}
     </div>
   </div>
+  <RingArt variant="stripe" seed="home-top" height={10} rows={2} class="block w-full h-[10px]" />
 
-  <main>
-
-    {/* ══════════════════════════════════════════════════════════════
-        HERO CAROUSEL — full-bleed cards with Particle warm gradients
-        ══════════════════════════════════════════════════════════════ */}
-    {sectionEnabled("hero", "show_hero") && carouselArticles.length > 0 && (
-      <section class="relative pt-4 pb-6">
-        <div class="max-w-[1200px] mx-auto px-4 md:px-6">
-          <div class="relative overflow-hidden rounded-2xl" id="hero-carousel">
-            <div class="flex transition-transform duration-500 ease-out" id="hero-track">
-              {carouselArticles.map((a, i) => {
-                const entities = [...(a.people ?? []), ...(a.organizations ?? []), ...(a.products ?? [])];
-                const author = authorDisplayName(a.author_slugs?.[0] ?? "");
-                const time = timeAgo(a.publish_date);
-                return (
-                  <a href={`/news/${a.slug}/`} class="hero-slide group block relative flex-shrink-0 w-full min-h-[360px] sm:min-h-[420px] md:min-h-[500px]" data-slide={i}>
-                    {a.hero_image_url ? (
-                      <img src={a.hero_image_url} alt={a.hero_image_alt ?? a.title} class="absolute inset-0 w-full h-full object-cover" loading={i === 0 ? "eager" : "lazy"} fetchpriority={i === 0 ? "high" : "auto"} decoding={i === 0 ? "sync" : "async"} width="1200" height="500" />
-                    ) : (
-                      <div class="absolute inset-0 bg-gradient-to-br from-[#2a1008] via-[#140808] to-[#080808]"></div>
-                    )}
-                    {/* Particle-style warm gradient: deep red/brown bottom, translucent top */}
-                    <div class="absolute inset-0 bg-gradient-to-t from-[#0a0000] via-[#1a0505]/80 to-transparent"></div>
-                    <div class="absolute inset-0 bg-gradient-to-r from-[#0a0000]/50 to-transparent"></div>
-                    {/* Warm color wash */}
-                    <div class="absolute inset-0 bg-gradient-to-t from-[#2a0a00]/40 via-transparent to-transparent"></div>
-
-                    {/* Badge */}
-                    <div class="absolute top-5 left-5 flex items-center gap-2 z-10">
-                      <span class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-white bg-[#1a0a05]/70 backdrop-blur-md px-3 py-1.5 rounded-lg border border-[#ff6b4a]/20">
-                        <span class="w-1.5 h-1.5 rounded-full bg-[#ff6b4a]"></span>
-                        {formatLabel(a.format)}
-                      </span>
-                    </div>
-
-                    {/* Content — bottom */}
-                    <div class="absolute bottom-0 left-0 right-0 p-6 md:p-10 z-10">
-                      <div class="flex items-center gap-2 mb-3">
-                        <span class="text-[11px] font-semibold text-[#ff8566]">&#9889; {time}</span>
-                        <span class="text-white/20">·</span>
-                        <span class="text-[11px] text-white/40 uppercase tracking-wider">{a.read_time_minutes} min read</span>
-                      </div>
-                      <EntityHeadline
-                        title={a.title}
-                        entities={entities}
-                        tag="h2"
-                        class="text-[26px] md:text-[38px] lg:text-[48px] font-extrabold text-white leading-[1.06] tracking-[-0.03em] mb-3 max-w-2xl"
-                      />
-                      {a.subtitle && (
-                        <p class="text-[14px] md:text-[16px] text-white/50 leading-relaxed max-w-xl mb-3 line-clamp-2">{a.subtitle}</p>
-                      )}
-                      <div class="text-[12px] text-white/40">
-                        <span class="text-white/60 font-medium">{author}</span>
-                      </div>
-                    </div>
-                  </a>
-                );
-              })}
-            </div>
-            {/* Dots */}
-            <div class="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 z-20" id="hero-dots">
-              {carouselArticles.map((_, i) => (
-                <button class={`h-2 rounded-full transition-all ${i === 0 ? 'bg-white w-6' : 'bg-white/30 w-2 hover:bg-white/50'}`} data-dot={i} aria-label={`Slide ${i + 1}`}></button>
-              ))}
-            </div>
-            {/* Arrows */}
-            <button class="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/40 backdrop-blur-sm border border-white/10 items-center justify-center text-white/60 hover:text-white hover:bg-black/60 transition-all hidden md:flex" id="hero-prev" aria-label="Previous">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg>
-            </button>
-            <button class="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/40 backdrop-blur-sm border border-white/10 items-center justify-center text-white/60 hover:text-white hover:bg-black/60 transition-all hidden md:flex" id="hero-next" aria-label="Next">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6"/></svg>
-            </button>
-          </div>
-        </div>
-      </section>
-    )}
-
+  <main class="home-v3 bg-[#0c0b0a]">
 
     {/* ══════════════════════════════════════════════════════════════
-        LATEST ARTICLES — left column with ad slot on right
+        LEAD — lead story, top stories, latest episode + partner slot
         ══════════════════════════════════════════════════════════════ */}
-    {sectionEnabled("latest", "show_latest") && latestArticles.length > 0 && (
-      <section class="max-w-[1200px] mx-auto px-4 md:px-6 py-8">
-        <div class="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-8">
-          {/* Left: article list */}
-          <div class="pl-4 md:pl-8">
-            <div class="flex items-center justify-between mb-4">
-              <h2 class="text-[22px] md:text-[26px] font-extrabold text-white tracking-tight">
-                Latest <span class="text-[#ff6b4a]">&#8250;</span>
-              </h2>
-              <a href="/news/" class="text-[13px] text-[#666] hover:text-white font-medium transition-colors">View all</a>
-            </div>
-            <div class="divide-y divide-[#161616]">
-              {latestArticles.map((a) => {
-                const entities = [...(a.people ?? []), ...(a.organizations ?? []), ...(a.products ?? [])];
-                const author = authorDisplayName(a.author_slugs?.[0] ?? "");
-                const time = timeAgo(a.publish_date);
-                return (
-                  <a href={`/news/${a.slug}/`} class="group flex gap-4 py-4 items-start">
-                    <div class="w-[72px] h-[72px] md:w-[88px] md:h-[88px] rounded-lg overflow-hidden flex-shrink-0 bg-[#111]">
-                      {a.hero_image_url ? (
-                        <img src={a.hero_image_url} alt={a.title} class="w-full h-full object-cover group-hover:scale-[1.05] transition-transform duration-500" loading="lazy" />
-                      ) : (
-                        <div class="w-full h-full bg-gradient-to-br from-[#1a0e08] to-[#111]"></div>
-                      )}
-                    </div>
-                    <div class="flex-1 min-w-0 pt-0.5">
-                      <EntityHeadline title={a.title} entities={entities} tag="h3"
-                        class="text-[15px] md:text-[17px] font-bold text-[#e5e5e5] leading-[1.3] group-hover:text-white transition-colors inline" />
-                      {a.subtitle && <span class="hidden md:inline text-[14px] md:text-[16px] text-[#666]"> / {a.subtitle.length > 100 ? a.subtitle.slice(0, 100) + '…' : a.subtitle}</span>}
-                      <div class="flex items-center gap-2 mt-1.5 text-[11px]">
-                        <span class="font-semibold text-[#ff6b4a] uppercase tracking-wide">{author}</span>
-                        <span class="text-[#333]">|</span>
-                        <span class="text-[#555]">{time}</span>
-                      </div>
-                    </div>
-                  </a>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Right: display ad (CMS) or ph1.ca house ad fallback. top-[96px] clears scrolled nav. */}
-          <div class="hidden lg:block">
-            {/* Every active ad is rendered; the script below shows one at random
-                per page view, so rotation happens per visit rather than per build. */}
-            <div class="sticky top-[96px]" id="home-ad-slot">
-              {adPool.map((ad, i) => ad.type === "image" ? (
-                <a href={ad.link_url} target="_blank" rel="noopener sponsored" data-ad-item
-                  class={`group block rounded-xl border border-[#1a1a1a] bg-[#0a0a0a] overflow-hidden min-h-[400px] hover:border-[#333] transition-colors${i === 0 ? "" : " hidden"}`}>
-                  <span class="text-[10px] font-bold uppercase tracking-wider text-[#444] px-4 pt-4 block">Advertisement</span>
-                  {ad.media_type === "video" ? (
-                    <video src={ad.image_url} autoplay muted loop playsinline class="w-full h-auto mt-3" />
+    {sectionEnabled("hero", "show_hero") && leadArticle && (
+      <section class="max-w-[1200px] mx-auto px-4 md:px-6 pt-10 md:pt-12 pb-10 grid grid-cols-1 lg:grid-cols-[1.6fr_1fr_280px] gap-10 lg:gap-11">
+        {(() => {
+          const a = leadArticle;
+          const theme = a.themes?.[0];
+          const tint = themeRingColor(theme);
+          const entities = [...(a.people ?? []), ...(a.organizations ?? []), ...(a.products ?? [])];
+          return (
+            <article>
+              <a href={`/news/${a.slug}/`} class="group block">
+                <div class="relative aspect-[16/11] overflow-hidden bg-[#151413]">
+                  {a.hero_image_url ? (
+                    <img src={a.hero_image_url} alt={a.hero_image_alt ?? a.title} class="w-full h-full object-cover" loading="eager" fetchpriority="high" decoding="async" width="1200" height="825" />
                   ) : (
-                    <img src={ad.image_url} alt={ad.name} class="w-full h-auto mt-3" loading="lazy" />
+                    <RingArt variant="cover" seed={a.slug} tint={tint} calm class="absolute inset-0 w-full h-full scale-[1.4]" />
+                  )}
+                  {a.hero_image_url && (
+                    <RingArt variant="corner" seed={a.slug} tint={tint} class="absolute right-0 bottom-0 w-[40%] max-w-[210px] h-auto" />
+                  )}
+                </div>
+                <div class="flex items-center gap-2 mt-5 text-[11px] font-semibold uppercase tracking-[0.14em]">
+                  <RingArt variant="mini" tint={tint} class="w-3 h-3" />
+                  <span style={`color:${ringTextHex(tint)}`}>{(theme && THEME_SHORT[theme]) || "Lead story"}</span>
+                  <span class="text-[#5a544f]">· {formatLabel(a.format)}</span>
+                </div>
+                <EntityHeadline title={a.title} entities={entities} tag="h2" accent={ringTextHex(tint)} autoPick={false}
+                  class="font-editorial text-[38px] md:text-[52px] leading-[1.02] text-[#ede8e2] mt-3 mb-3 group-hover:text-white transition-colors" />
+              </a>
+              {a.subtitle && <p class="text-[16px] text-[#b9b2aa] leading-relaxed max-w-[560px]">{a.subtitle}</p>}
+              <div class="text-[12px] text-[#7f7871] mt-3">
+                <span class="text-[#b9b2aa] font-medium">{authorDisplayName(a.author_slugs?.[0] ?? "")}</span>
+                {a.read_time_minutes ? ` · ${a.read_time_minutes} min read` : ""}
+              </div>
+            </article>
+          );
+        })()}
+
+        {topStories.length > 0 && (
+          <div>
+            <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7f7871] mb-1">Top stories</div>
+            {topStories.map((a, i) => {
+              const theme = a.themes?.[0];
+              const tint = themeRingColor(theme);
+              return (
+                <a href={`/news/${a.slug}/`} class={`group grid grid-cols-[30px_1fr] py-4 ${i ? "border-t border-[#24211e]" : ""}`}>
+                  <span class="font-editorial text-[30px] leading-[0.9]" style={`color:${ringHex(tint)}`}>{i + 1}</span>
+                  <div>
+                    <h3 class="font-editorial text-[23px] leading-[1.15] text-[#ede8e2] group-hover:text-white transition-colors">{a.title}</h3>
+                    <div class="text-[12px] text-[#7f7871] mt-2">{(theme && THEME_SHORT[theme]) || formatLabel(a.format)}{a.read_time_minutes ? ` · ${a.read_time_minutes} min` : ""}</div>
+                  </div>
+                </a>
+              );
+            })}
+          </div>
+        )}
+
+        <aside class="lg:border-l lg:border-[#24211e] lg:pl-7">
+          {heroEpisode && (
+            <div>
+              <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7f7871]">
+                The podcast{heroEpisode.episodeNumber ? ` · Ep. ${heroEpisode.episodeNumber}` : ""}
+              </div>
+              <a {...episodeAttrs(heroEpisode)} class="ep-modal-trigger group block text-left w-full">
+                <div class="relative w-[220px] max-w-full aspect-square mt-4 mb-4">
+                  <RingArt variant="record" seed={heroEpisode.guid || heroEpisode.title} class="hv3-spin w-full h-full" />
+                  <span class="absolute inset-0 m-auto w-14 h-14 rounded-full bg-[#ede8e2] flex items-center justify-center shadow-[0_0_0_6px_rgba(12,11,10,0.9)] group-hover:scale-105 transition-transform">
+                    <svg class="w-5 h-5 ml-0.5" viewBox="0 0 24 24" fill="#0c0b0a" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>
+                  </span>
+                </div>
+                <h3 class="font-editorial text-[25px] leading-[1.12] text-[#ede8e2] group-hover:text-white transition-colors">{heroEpisode.title}</h3>
+              </a>
+              <div class="text-[12px] text-[#7f7871] mt-2">{heroEpisode.duration}</div>
+              <div class="flex gap-3 mt-3 text-[12px] text-[#7f7871]">
+                {PLATFORMS.map((p) => (
+                  <a href={p.url} target="_blank" rel="noopener" class="border-b border-[#24211e] hover:text-white hover:border-[#7f7871] transition-colors">{p.name}</a>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Partner / display ad slot — every active ad renders; the script
+              shows one at random per page view. */}
+          {adPool.length > 0 && (
+            <div class="mt-7 pt-6 border-t border-[#24211e]" id="home-ad-slot">
+              {adPool.map((ad, i) => ad.type === "image" ? (
+                <a href={ad.link_url} target="_blank" rel="noopener sponsored" data-ad-item class={`block max-w-[320px]${i === 0 ? "" : " hidden"}`}>
+                  <span class="block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#5a544f] mb-3">Advertisement</span>
+                  {ad.media_type === "video" ? (
+                    <video src={ad.image_url} autoplay muted loop playsinline class="w-full h-auto rounded-md" />
+                  ) : (
+                    <img src={ad.image_url} alt={ad.name} class="w-full h-auto rounded-md" loading="lazy" />
                   )}
                 </a>
               ) : (
-                <a href={ad.link_url} target="_blank" rel="noopener" data-ad-item
-                  class={`group block rounded-xl border border-[#1e1208] bg-gradient-to-b from-[#140a04] to-[#0a0a0a] p-6 min-h-[400px] hover:border-[#ff6b4a]/30 transition-colors${i === 0 ? "" : " hidden"}`}>
-                  <span class="text-[10px] font-bold uppercase tracking-wider text-[#ff6b4a]/60 mb-5 block">{ad.eyebrow}</span>
-                  {ad.logo_url && (
-                    <img src={normalizeImageUrl(ad.logo_url)} alt="" class="h-10 w-auto mb-5 opacity-90 group-hover:opacity-100 transition-opacity" loading="lazy" />
-                  )}
-                  <p class="text-[15px] font-bold text-white leading-snug mb-3">{ad.headline}</p>
-                  <p class="text-[12px] text-[#666] leading-relaxed mb-6">{ad.body}</p>
-                  <span class="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#ff6b4a] group-hover:text-[#ff8566] transition-colors">
-                    {ad.link_text}
-                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-                  </span>
+                <a href={ad.link_url} target="_blank" rel="noopener" data-ad-item class={`group block${i === 0 ? "" : " hidden"}`}>
+                  <span class="block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#5a544f] mb-3">{ad.eyebrow || "Partner"}</span>
+                  <div class="flex gap-3.5 items-start">
+                    {ad.logo_url && (
+                      <img src={normalizeImageUrl(ad.logo_url)} alt="" class="w-12 h-12 object-contain rounded-md bg-[#151413] p-1 shrink-0" loading="lazy" />
+                    )}
+                    <div>
+                      <p class="text-[14px] font-semibold text-[#ede8e2] leading-snug">{ad.headline}</p>
+                      {ad.body && <p class="text-[12px] text-[#7f7871] leading-relaxed mt-1.5">{ad.body}</p>}
+                      <span class="inline-block text-[12px] text-[#b9b2aa] group-hover:text-white mt-2 transition-colors">{ad.link_text || "Learn more"} →</span>
+                    </div>
+                  </div>
                 </a>
               ))}
             </div>
-            {adPool.length > 1 && (
-              <script is:inline>
-                (function () {
-                  var items = document.querySelectorAll('#home-ad-slot [data-ad-item]');
-                  var pick = Math.floor(Math.random() * items.length);
-                  for (var i = 0; i < items.length; i++) items[i].classList.toggle('hidden', i !== pick);
-                })();
-              </script>
-            )}
+          )}
+          {adPool.length > 1 && (
+            <script is:inline>
+              (function () {
+                var items = document.querySelectorAll('#home-ad-slot [data-ad-item]');
+                var pick = Math.floor(Math.random() * items.length);
+                for (var i = 0; i < items.length; i++) items[i].classList.toggle('hidden', i !== pick);
+              })();
+            </script>
+          )}
+        </aside>
+      </section>
+    )}
+
+    {/* ══════════════════════════════════════════════════════════════
+        LATEST
+        ══════════════════════════════════════════════════════════════ */}
+    {sectionEnabled("latest", "show_latest") && latestArticles.length > 0 && (
+      <section>
+        <RingArt variant="stripe" seed="home-latest" height={5} class="block w-full h-[5px]" />
+        <div class="max-w-[1200px] mx-auto px-4 md:px-6 pt-7 pb-12">
+          <div class="flex items-center justify-between mb-6">
+            <h2 class="font-editorial text-[32px] text-[#ede8e2] flex items-center gap-3">
+              <RingArt variant="glyph" seed="latest" tint="orange" class="w-[26px] h-[26px]" />Latest
+            </h2>
+            <a href="/news/" class="text-[12px] text-[#7f7871] hover:text-white transition-colors">All stories →</a>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+            {latestArticles.map((a) => <HomeStoryCard article={a} />)}
           </div>
         </div>
       </section>
     )}
 
-
-    {/* ── Inline subscribe intercept — always visible, peak reading intent ── */}
-    <section class="border-t border-[#141414] bg-[#070707]">
+    {/* ── Inline subscribe ── */}
+    <section class="border-y border-[#24211e]">
       <div class="max-w-[1200px] mx-auto px-4 md:px-6 py-5">
-        <form id="substack-form-inline" class="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-          <p class="text-[14px] text-[#888] shrink-0">Get weekly AI strategy for product builders.</p>
-          <div class="flex items-stretch gap-0 w-full sm:max-w-sm">
-            <input type="email" id="substack-email-inline" placeholder="Your email" required
-              class="flex-1 min-w-0 px-4 py-2.5 bg-[#111] border border-[#222] border-r-0 rounded-l-lg text-[14px] text-white placeholder:text-[#555] focus:outline-none focus:border-[#ff6b4a] transition-colors" />
-            <button type="submit"
-              class="px-4 py-2.5 bg-[#ff6b4a] text-white text-[13px] font-bold rounded-r-lg hover:bg-[#ff8566] transition-colors shrink-0">
-              Subscribe
-            </button>
+        <form id="substack-form-inline" class="flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-5">
+          <p class="font-editorial text-[20px] text-[#ede8e2] shrink-0">Get the week in AI product, every Thursday.</p>
+          <div class="flex items-center w-full sm:max-w-sm rounded-full border border-[#3a3430] bg-[#0c0b0a] pl-4 pr-1 py-1 focus-within:border-[#7f7871] transition-colors">
+            <input type="email" id="substack-email-inline" placeholder="you@company.com" required
+              class="flex-1 min-w-0 bg-transparent text-[14px] text-white placeholder:text-[#5a544f] focus:outline-none py-1.5" />
+            <button type="submit" class="px-4 py-2 rounded-full bg-[#ecc94e] text-[#14110f] text-[13px] font-semibold hover:brightness-105 transition shrink-0">Subscribe</button>
           </div>
         </form>
       </div>
     </section>
 
     {/* ══════════════════════════════════════════════════════════════
-        PODCAST — last 3 episodes prominently
+        PODCAST
         ══════════════════════════════════════════════════════════════ */}
-    {sectionEnabled("podcast", "show_podcast") && (
-    <section class="py-12 border-t border-[#141414] relative">
-      <div class="absolute inset-0 bg-gradient-to-b from-[#0c0808] via-[#080808] to-[#080810]"></div>
-      <div class="relative max-w-[1200px] mx-auto px-4 md:px-6">
-
-        <div class="flex items-center justify-between mb-6">
+    {sectionEnabled("podcast", "show_podcast") && podcastEpisodes.length > 0 && (
+      <section class="max-w-[1200px] mx-auto px-4 md:px-6 pt-10 pb-12">
+        <div class="flex items-end justify-between mb-6 gap-4">
           <div>
-            <h2 class="text-[24px] md:text-[28px] font-extrabold text-white tracking-tight">
-              Product Impact Podcast <span class="text-[#ff6b4a]">&#8250;</span>
+            <h2 class="font-editorial text-[32px] text-[#ede8e2] flex items-center gap-3">
+              <RingArt variant="glyph" seed="podcast" tint="red" class="w-[26px] h-[26px]" />From the podcast
             </h2>
-            <p class="text-[13px] text-[#666]">Prove impact. Improve impact. Scale impact.</p>
+            <p class="text-[13px] text-[#7f7871] mt-1">Prove impact. Improve impact. Scale impact.</p>
           </div>
-          <div class="flex items-center gap-3">
-            <a href="https://open.spotify.com/show/3O11vQKPpKI5ZlJhdRGwnf" target="_blank" rel="noopener" class="w-8 h-8 rounded-full bg-[#1DB954] flex items-center justify-center hover:brightness-110 transition-all" title="Spotify">
-              <svg viewBox="0 0 24 24" class="w-4 h-4 fill-white"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.371-.721.49-1.101.241-3.021-1.858-6.832-2.278-11.322-1.237-.43.101-.851-.17-.952-.6-.1-.43.17-.851.6-.952 4.91-1.12 9.122-.64 12.521 1.41.38.24.5.72.254 1.138zm1.44-3.3c-.301.42-.841.6-1.262.3-3.461-2.122-8.731-2.74-12.832-1.5-.511.16-1.051-.12-1.211-.63-.16-.511.12-1.051.63-1.211 4.671-1.42 10.47-.741 14.461 1.71.42.301.539.84.214 1.331zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.24-.161-1.42-.74-.18-.6.16-1.24.74-1.42 4.26-1.3 11.34-1.05 15.84 1.62.54.3.72 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
-            </a>
-            <a href="https://podcasts.apple.com/us/podcast/product-impact-podcast-formerly-design-of-ai/id1734499859" target="_blank" rel="noopener" class="w-8 h-8 rounded-full bg-[#B150E2] flex items-center justify-center hover:brightness-110 transition-all" title="Apple Podcasts">
-              <svg viewBox="0 0 24 24" class="w-4 h-4 fill-white"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm0 3.6c2.8 0 5.4 1.2 7.2 3.2v2.4c-1.6-2-4.1-3.2-6.8-3.2-4.8 0-8.8 3.9-8.8 8.8 0 2.2.8 4.2 2.1 5.7l-1.4 1.4C2.5 19.7 1.2 16.9 1.2 13.8c0-6 4.8-10.8 10.8-10.8zm0 4.8c3.3 0 6 2.7 6 6 0 1.6-.6 3-1.6 4.1l-1.4-1.4c.7-.8 1.2-1.8 1.2-2.9 0-2.3-1.9-4.2-4.2-4.2-1.3 0-2.4.6-3.2 1.5L7.4 10c1.2-1.4 2.8-2.2 4.6-2.2zm0 3.6a2.4 2.4 0 110 4.8 2.4 2.4 0 010-4.8z"/></svg>
-            </a>
-            <a href="https://www.youtube.com/channel/UCb1nY02YcJYZZ_XtvcIBcrw" target="_blank" rel="noopener" class="w-8 h-8 rounded-full bg-[#FF0000] flex items-center justify-center hover:brightness-110 transition-all" title="YouTube">
-              <svg viewBox="0 0 24 24" class="w-4 h-4 fill-white"><path d="M23.498 6.186a3.016 3.016 0 00-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 00.502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 002.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 002.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
-            </a>
+          <div class="flex items-center gap-4 text-[12px] text-[#7f7871]">
+            {PLATFORMS.map((p) => (
+              <a href={p.url} target="_blank" rel="noopener" class="hidden sm:inline hover:text-white transition-colors">{p.name}</a>
+            ))}
+            <a href="/podcast/" class="hover:text-white transition-colors">All episodes →</a>
           </div>
         </div>
-
-        {/* Last 4 episodes — smaller cards. Plain <a> so the whole card
-            navigates; the play indicator is purely visual. */}
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {rssEpisodes.slice(0, 4).map((ep) => {
-            const epLabel = ep.episodeNumber ? `EP ${ep.episodeNumber}` : "";
-            const date = ep.pubDate ? new Date(ep.pubDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
-            const epSlug = episodeSlugByGuid.get(ep.guid);
-            const CardTag = epSlug ? "a" : "button";
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-x-6 gap-y-8">
+          {podcastEpisodes.map((ep, i) => {
+            const tint = COVER_TINTS[i % COVER_TINTS.length];
             return (
-              <CardTag
-                {...(epSlug ? { href: `/episodes/${epSlug}/` } : { type: "button" })}
-                class="ep-modal-trigger group block w-full text-left rounded-xl overflow-hidden border border-[#161616] hover:border-[#282828] transition-all bg-[#0c0c0c] cursor-pointer"
-                data-title={ep.title}
-                data-desc={ep.fullDescriptionHtml || ep.description}
-                data-audio={ep.audioUrl}
-                data-image={ep.imageUrl}
-                data-date={date}
-                data-ep={epLabel}
-                data-link={ep.link}
-                data-duration={ep.duration}
-              >
-                <div class="relative aspect-square overflow-hidden">
-                  {ep.imageUrl ? (
-                    <img src={ep.imageUrl} alt={ep.title} class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" loading="lazy" />
-                  ) : (
-                    <div class="w-full h-full bg-[#111] flex items-center justify-center"><span class="text-[28px]">🎙</span></div>
-                  )}
-                  <div class="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                    <div class="w-10 h-10 rounded-full bg-white/90 flex items-center justify-center shadow-xl">
-                      <svg class="w-4 h-4 text-black ml-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-                    </div>
-                  </div>
-                  {epLabel && <div class="absolute bottom-1.5 left-1.5 text-[9px] font-bold text-white bg-black/60 backdrop-blur-sm px-1.5 py-0.5 rounded">{epLabel}</div>}
+              <a {...episodeAttrs(ep)} class="ep-modal-trigger group block text-left w-full">
+                <div class="relative aspect-square rounded-md overflow-hidden bg-[#050404]">
+                  <RingArt variant="cover" seed={ep.guid || ep.title} tint={tint} class="w-full h-full group-hover:rotate-[20deg] transition-transform duration-700" />
                 </div>
-                <div class="p-2.5">
-                  <h3 class="text-[12px] font-semibold text-[#ccc] group-hover:text-white leading-snug line-clamp-2 mb-1 transition-colors">{ep.title}</h3>
-                  <div class="text-[10px] text-[#555]">{date}</div>
+                <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7f7871] mt-3">
+                  {ep.episodeNumber ? `Ep. ${ep.episodeNumber}` : "Episode"}{ep.duration ? ` · ${ep.duration}` : ""}
                 </div>
-              </CardTag>
+                <h3 class="font-editorial text-[19px] leading-[1.18] text-[#ede8e2] mt-1 line-clamp-3 group-hover:text-white transition-colors">{ep.title}</h3>
+              </a>
             );
           })}
         </div>
-
-        <div class="mt-5 text-center">
-          <a href="/podcast/" class="inline-flex items-center gap-1.5 text-[13px] text-[#ff6b4a] hover:text-[#ff8566] font-semibold transition-colors">
-            All episodes & show notes
-            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-          </a>
-        </div>
-      </div>
-    </section>
-    )}
-
-
-    {/* ══════════════════════════════════════════════════════════════
-        CAROUSEL 2 — CMS-configured theme/format filter
-        ══════════════════════════════════════════════════════════════ */}
-    {(() => {
-      const c2 = findSection("carousel2");
-      const c2Label = c2?.label ?? "Carousel 2";
-      return sectionEnabled("carousel2") && carousel2Articles.length > 0 ? (
-        <section class="py-10 border-t border-[#141414]">
-          <div class="max-w-[1200px] mx-auto px-4 md:px-6">
-            <div class="flex items-center justify-between mb-5">
-              <h2 class="text-[22px] md:text-[26px] font-extrabold text-white tracking-tight">
-                {c2Label} <span class="text-[#ff6b4a]">&#8250;</span>
-              </h2>
-              <a href="/news/" class="text-[13px] text-[#666] hover:text-white font-medium transition-colors">View all</a>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {carousel2Articles.map((a) => {
-                const entities = [...(a.people ?? []), ...(a.organizations ?? []), ...(a.products ?? [])];
-                const author = authorDisplayName(a.author_slugs?.[0] ?? "");
-                return (
-                  <a href={`/news/${a.slug}/`} class="group block rounded-xl overflow-hidden border border-[#161616] hover:border-[#282828] transition-all bg-[#0c0c0c]">
-                    <div class="relative aspect-[16/10] overflow-hidden">
-                      {a.hero_image_url ? (
-                        <img src={a.hero_image_url} alt={a.hero_image_alt ?? a.title} class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" loading="lazy" />
-                      ) : (
-                        <div class="w-full h-full bg-gradient-to-br from-[#1a0e08] to-[#0c0c0c]"></div>
-                      )}
-                      <div class="absolute inset-0 bg-gradient-to-t from-[#0c0c0c] via-transparent to-transparent"></div>
-                      <div class="absolute top-2 left-2">
-                        <span class="text-[9px] font-bold uppercase tracking-wider text-[#ff6b4a] bg-black/60 backdrop-blur-sm px-2 py-0.5 rounded">{formatLabel(a.format)}</span>
-                      </div>
-                    </div>
-                    <div class="p-3.5">
-                      <EntityHeadline title={a.title} entities={entities} tag="h3"
-                        class="text-[14px] font-bold text-[#e5e5e5] leading-[1.3] mb-1.5 group-hover:text-white transition-colors line-clamp-2" />
-                      <div class="text-[11px] text-[#555]"><span class="text-[#888]">{author}</span></div>
-                    </div>
-                  </a>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-      ) : null;
-    })()}
-
-
-    {/* ══════════════════════════════════════════════════════════════
-        FEATURED — format/theme-filtered carousel (same as carousel2)
-        ══════════════════════════════════════════════════════════════ */}
-    {sectionEnabled("featured") && featuredArticles.length > 0 && (
-      <section class="py-10 border-t border-[#141414]">
-        <div class="max-w-[1200px] mx-auto px-4 md:px-6">
-          <div class="flex items-center justify-between mb-5">
-            <h2 class="text-[22px] md:text-[26px] font-extrabold text-white tracking-tight">
-              {featuredLabel} <span class="text-[#ff6b4a]">&#8250;</span>
-            </h2>
-            <a href="/news/" class="text-[13px] text-[#666] hover:text-white font-medium transition-colors">View all</a>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {featuredArticles.map((a) => {
-              const entities = [...(a.people ?? []), ...(a.organizations ?? []), ...(a.products ?? [])];
-              const author = authorDisplayName(a.author_slugs?.[0] ?? "");
-              return (
-                <a href={`/news/${a.slug}/`} class="group block rounded-xl overflow-hidden border border-[#161616] hover:border-[#282828] transition-all bg-[#0c0c0c]">
-                  <div class="relative aspect-[16/10] overflow-hidden">
-                    {a.hero_image_url ? (
-                      <img src={a.hero_image_url} alt={a.hero_image_alt ?? a.title} class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" loading="lazy" />
-                    ) : (
-                      <div class="w-full h-full bg-gradient-to-br from-[#1a0e08] to-[#0c0c0c]"></div>
-                    )}
-                    <div class="absolute inset-0 bg-gradient-to-t from-[#0c0c0c] via-transparent to-transparent"></div>
-                    <div class="absolute top-2 left-2">
-                      <span class="text-[9px] font-bold uppercase tracking-wider text-[#ff6b4a] bg-black/60 backdrop-blur-sm px-2 py-0.5 rounded">{formatLabel(a.format)}</span>
-                    </div>
-                  </div>
-                  <div class="p-3.5">
-                    <EntityHeadline title={a.title} entities={entities} tag="h3"
-                      class="text-[14px] font-bold text-[#e5e5e5] leading-[1.3] mb-1.5 group-hover:text-white transition-colors line-clamp-2" />
-                    <div class="text-[11px] text-[#555]"><span class="text-[#888]">{author}</span></div>
-                  </div>
-                </a>
-              );
-            })}
-          </div>
-        </div>
       </section>
     )}
 
-
     {/* ══════════════════════════════════════════════════════════════
-        EVERGREEN — manually curated articles via admin article picker
+        CMS-CONFIGURED STORY ROWS — carousel 2, featured, evergreen
         ══════════════════════════════════════════════════════════════ */}
-    {(() => {
-      const evergreenSlugs: string[] = hp.evergreen_slugs ?? [];
-      const evergreenArticles = evergreenSlugs.length > 0
-        ? articles.filter((a: any) => evergreenSlugs.includes(a.slug)).slice(0, 4)
-        : [];
-      const evergreenLabel = findSection("evergreen")?.label ?? hp.evergreen_title ?? "Featured Reading";
-      return sectionEnabled("evergreen") && evergreenArticles.length > 0 ? (
-      <section class="py-10 border-t border-[#141414]">
-        <div class="max-w-[1200px] mx-auto px-4 md:px-6">
-          <div class="flex items-center justify-between mb-5">
-            <h2 class="text-[22px] md:text-[26px] font-extrabold text-white tracking-tight">
-              {evergreenLabel} <span class="text-[#ff6b4a]">&#8250;</span>
-            </h2>
-            <a href="/news/" class="text-[13px] text-[#666] hover:text-white font-medium transition-colors">All articles</a>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {evergreenArticles.map((a: any) => {
-              const entities = [...(a.people ?? []), ...(a.organizations ?? []), ...(a.products ?? [])];
-              const author = authorDisplayName(a.author_slugs?.[0] ?? "");
-              return (
-                <a href={`/news/${a.slug}/`} class="group block rounded-xl overflow-hidden border border-[#161616] hover:border-[#282828] transition-all bg-[#0c0c0c]">
-                  <div class="relative aspect-[16/10] overflow-hidden">
-                    {a.hero_image_url ? (
-                      <img src={a.hero_image_url} alt={a.hero_image_alt ?? a.title} class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" loading="lazy" />
-                    ) : (
-                      <div class="w-full h-full bg-gradient-to-br from-[#1a0e08] to-[#0c0c0c]"></div>
-                    )}
-                    <div class="absolute inset-0 bg-gradient-to-t from-[#0c0c0c] via-transparent to-transparent"></div>
-                    <div class="absolute top-2 left-2">
-                      <span class="text-[9px] font-bold uppercase tracking-wider text-[#ff6b4a] bg-black/60 backdrop-blur-sm px-2 py-0.5 rounded">{formatLabel(a.format)}</span>
-                    </div>
-                  </div>
-                  <div class="p-3.5">
-                    <EntityHeadline title={a.title} entities={entities} tag="h3"
-                      class="text-[14px] font-bold text-[#e5e5e5] leading-[1.3] mb-1.5 group-hover:text-white transition-colors line-clamp-2" />
-                    <div class="text-[11px] text-[#555]"><span class="text-[#888]">{author}</span></div>
-                  </div>
-                </a>
-              );
-            })}
-          </div>
+    {[
+      { show: sectionEnabled("carousel2") && carousel2Articles.length > 0, label: findSection("carousel2")?.label ?? "More stories", items: carousel2Articles, tint: "purple" as const, seed: "carousel2" },
+      { show: sectionEnabled("featured") && featuredArticles.length > 0, label: featuredLabel, items: featuredArticles, tint: "green" as const, seed: "featured" },
+      { show: sectionEnabled("evergreen") && evergreenArticles.length > 0, label: evergreenLabel, items: evergreenArticles, tint: "yellow" as const, seed: "evergreen" },
+    ].filter((r) => r.show).map((row) => (
+      <section class="max-w-[1200px] mx-auto px-4 md:px-6 pt-8 pb-12 border-t border-[#24211e]">
+        <div class="flex items-center justify-between mb-6">
+          <h2 class="font-editorial text-[32px] text-[#ede8e2] flex items-center gap-3">
+            <RingArt variant="glyph" seed={row.seed} tint={row.tint} class="w-[26px] h-[26px]" />{row.label}
+          </h2>
+          <a href="/news/" class="text-[12px] text-[#7f7871] hover:text-white transition-colors">All stories →</a>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+          {row.items.map((a: any) => <HomeStoryCard article={a} meta="author" />)}
         </div>
       </section>
-      ) : null;
-    })()}
-
+    ))}
 
     {/* ══════════════════════════════════════════════════════════════
-        AI STRATEGY RESOURCES — CMS-managed reports and long-form docs
-        PDF previews in large format carousel. Placeholder until CMS populated.
+        AI STRATEGY RESOURCES
         ══════════════════════════════════════════════════════════════ */}
     {sectionEnabled("resources", "show_resources") && (
-    <section class="py-10 border-t border-[#141414]">
-      <div class="max-w-[1200px] mx-auto px-4 md:px-6">
-        <div class="flex items-center justify-between mb-5">
-          <h2 class="text-[22px] md:text-[26px] font-extrabold text-white tracking-tight">
-            AI Strategy Resources <span class="text-[#ff6b4a]">&#8250;</span>
-          </h2>
-        </div>
-
-        {/* Horizontal scroll carousel of resource cards */}
-        <div class="flex gap-4 overflow-x-auto pb-4 snap-x snap-mandatory scrollbar-hide -mx-4 px-4 md:mx-0 md:px-0" id="resources-carousel">
-
-          {/* Placeholder resources — replace with CMS data */}
-          {[
-            { title: "AI Product Impact Measurement Framework", desc: "How to measure the real-world impact of AI products across adoption, value, and organizational change.", type: "Framework", color: "#ff6b4a" },
-            { title: "Enterprise AI Adoption Barriers Report 2026", desc: "Research into why 80%+ of enterprise AI deployments fail to deliver measurable value at the behavioral layer.", type: "Report", color: "#9b7bff" },
-            { title: "The Physical AI Product Design Playbook", desc: "Design principles for AI hardware products — from Robert Brunner's insights on trust, simplicity, and human-object relationships.", type: "Playbook", color: "#4ab8c9" },
-            { title: "Agentic AI Product Strategy Guide", desc: "How product teams should think about autonomous agents, multi-agent orchestration, and the shift from tools to teammates.", type: "Guide", color: "#f5a623" },
-          ].map((r) => (
-            <div class="flex-shrink-0 w-[280px] md:w-[300px] snap-start rounded-xl border border-[#161616] hover:border-[#282828] bg-[#0c0c0c] overflow-hidden transition-all group cursor-pointer">
-              {/* PDF preview area */}
-              <div class="aspect-[3/4] bg-[#111] flex items-center justify-center relative overflow-hidden">
-                <div class="absolute inset-0 bg-gradient-to-b from-transparent to-[#0c0c0c]/80"></div>
-                <div class="relative text-center px-6">
-                  <div class="w-12 h-12 rounded-lg mx-auto mb-3 flex items-center justify-center" style={`background: ${r.color}15; border: 1px solid ${r.color}20`}>
-                    <svg class="w-6 h-6" style={`color: ${r.color}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 18h10M7 14h10M7 10h4M13 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V9l-7-7z"/><path d="M13 2v7h7"/></svg>
-                  </div>
-                  <span class="text-[10px] font-bold uppercase tracking-wider" style={`color: ${r.color}`}>{r.type}</span>
-                </div>
+      <section class="max-w-[1200px] mx-auto px-4 md:px-6 pt-8 pb-12 border-t border-[#24211e]">
+        <h2 class="font-editorial text-[32px] text-[#ede8e2] flex items-center gap-3 mb-6">
+          <RingArt variant="glyph" seed="resources" tint="sky" class="w-[26px] h-[26px]" />AI Strategy Resources
+        </h2>
+        <div class="flex gap-5 overflow-x-auto pb-2 snap-x snap-mandatory scrollbar-hide -mx-4 px-4 md:mx-0 md:px-0" id="resources-carousel">
+          {RESOURCES.map((r) => (
+            <div class="flex-shrink-0 w-[260px] md:w-[275px] snap-start group">
+              <div class="relative aspect-[4/5] rounded-md overflow-hidden bg-[#050404] border border-[#1b1917]">
+                <RingArt variant="cover" seed={r.title} tint={r.tint} calm class="absolute -right-[50%] -bottom-[35%] w-[150%] h-[150%] group-hover:rotate-[15deg] transition-transform duration-700" />
+                <span class="absolute left-3 top-3 px-2 py-1 rounded bg-[#050404]/85 text-[10px] font-semibold uppercase tracking-[0.14em]" style={`color:${ringTextHex(r.tint)}`}>{r.type}</span>
               </div>
-              {/* Content */}
-              <div class="p-4">
-                <h3 class="text-[14px] font-bold text-[#ddd] group-hover:text-white leading-snug mb-2 transition-colors line-clamp-2">{r.title}</h3>
-                <p class="text-[12px] text-[#666] line-clamp-2 leading-relaxed">{r.desc}</p>
-              </div>
+              <h3 class="font-editorial text-[20px] leading-[1.15] text-[#ede8e2] mt-3">{r.title}</h3>
+              <p class="text-[12px] text-[#7f7871] leading-relaxed mt-1.5 line-clamp-2">{r.desc}</p>
             </div>
           ))}
         </div>
-      </div>
-    </section>
+      </section>
     )}
 
-
     {/* ══════════════════════════════════════════════════════════════
-        SUBSTACK — newsletter subscribe + 3 latest editions
+        NEWSLETTER — the one big colour moment: the logo rings
         ══════════════════════════════════════════════════════════════ */}
     {sectionEnabled("newsletter", "show_newsletter") && (
-    <section class="py-12 border-t border-[#141414]">
-      <div class="max-w-[1200px] mx-auto px-4 md:px-6">
-        <div class="grid grid-cols-1 lg:grid-cols-[1fr_480px] gap-8">
-
-          {/* Left: subscribe CTA */}
-          <div class="relative rounded-2xl overflow-hidden p-8 md:p-10" style="background: linear-gradient(135deg, #1a0a05 0%, #120808 30%, #0a0812 100%);">
-            <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(255,107,74,0.1),transparent_50%)]"></div>
-            <div class="relative">
-              <span class="inline-block text-[11px] font-bold uppercase tracking-[0.15em] text-[#ff6b4a] mb-4">Never miss our AI Strategy Resources</span>
-              <h2 class="text-[26px] md:text-[30px] font-extrabold text-white mb-3 tracking-tight">Subscribe to our Substack</h2>
-              <p class="text-[15px] text-[#888] mb-6 leading-relaxed">AI product impact news, frameworks, and original analysis delivered weekly.</p>
-              <form id="substack-form" class="flex items-stretch gap-0 max-w-md mb-4">
-                <input type="email" id="substack-email" placeholder="Type your email..." required
-                  class="flex-1 min-w-0 px-4 py-3.5 bg-[#111] border border-[#222] rounded-l-lg text-[16px] text-white placeholder:text-[#555] focus:outline-none focus:border-[#ff6b4a] transition-colors" />
-                <button type="submit" class="px-5 py-3.5 bg-[#ff6b4a] text-white text-[14px] font-bold rounded-r-lg hover:bg-[#ff8566] transition-colors shrink-0 shadow-lg shadow-[#ff6b4a]/15">Subscribe</button>
-              </form>
-              <p class="text-[12px] text-[#555]">Free on <a href="https://productimpactpod.substack.com" target="_blank" rel="noopener" class="text-[#ff6b4a] hover:text-[#ff8566]">Substack</a>. Unsubscribe anytime.</p>
-            </div>
-          </div>
-
-          {/* Right: 3 latest Substack editions */}
-          <div class="rounded-2xl border border-[#161616] p-5 bg-[#0a0a0a]">
-            <div class="flex items-center justify-between mb-4">
-              <h3 class="text-[14px] font-bold text-white">Recent Editions</h3>
-              <a href="https://productimpactpod.substack.com/archive" target="_blank" rel="noopener" class="text-[11px] text-[#666] hover:text-white transition-colors">View all →</a>
-            </div>
-            <div class="divide-y divide-[#161616]">
-              {substackEditions.length > 0 ? substackEditions.map((ed) => {
-                const date = ed.pubDate ? new Date(ed.pubDate).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
-                return (
-                  <a href={ed.link} target="_blank" rel="noopener" class="block py-3 group">
-                    <div class="text-[14px] font-semibold text-[#ccc] group-hover:text-white transition-colors leading-snug mb-1 line-clamp-2">{ed.title}</div>
-                    <div class="text-[11px] text-[#555]">{date}</div>
+      <section class="max-w-[1200px] mx-auto px-4 md:px-6 pb-12">
+        <div class="relative overflow-hidden rounded-[20px] border border-[#24211e] bg-[#100e0d] px-6 py-10 md:px-12 md:py-12">
+          <img src="/brand/rings.webp" alt="" aria-hidden="true" width="640" height="640" loading="lazy"
+            class="hv3-spin-slow pointer-events-none absolute w-[360px] h-[360px] -right-[150px] -bottom-[150px] md:w-[520px] md:h-[520px] md:-right-[140px] md:top-1/2 md:bottom-auto md:-translate-y-1/2 opacity-60 md:opacity-95" />
+          <div class="relative max-w-[480px]">
+            <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#ecc94e]">The Thursday briefing</div>
+            <h2 class="font-editorial text-[38px] md:text-[46px] leading-[1.02] text-[#ede8e2] mt-3">
+              One email.<br /><em class="text-[#f39e4f]">The week in AI product.</em>
+            </h2>
+            <p class="text-[14px] text-[#7f7871] leading-relaxed mt-3">AI product news, frameworks, and original analysis, delivered weekly on Substack.</p>
+            <form id="substack-form" class="flex items-center mt-6 rounded-full border border-[#3a3430] bg-[#0c0b0a] pl-4 pr-1 py-1 focus-within:border-[#7f7871] transition-colors">
+              <input type="email" id="substack-email" placeholder="you@company.com" required
+                class="flex-1 min-w-0 bg-transparent text-[15px] text-white placeholder:text-[#5a544f] focus:outline-none py-2" />
+              <button type="submit" class="px-5 py-2.5 rounded-full bg-[#ecc94e] text-[#14110f] text-[13px] font-semibold hover:brightness-105 transition shrink-0">Subscribe</button>
+            </form>
+            <p class="text-[12px] text-[#5a544f] mt-3">Free on <a href="https://productimpactpod.substack.com" target="_blank" rel="noopener" class="text-[#b9b2aa] hover:text-white">Substack</a>. Unsubscribe anytime.</p>
+            {substackEditions.length > 0 && (
+              <div class="mt-8 pt-5 border-t border-[#24211e]">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7f7871]">Recent editions</span>
+                  <a href="https://productimpactpod.substack.com/archive" target="_blank" rel="noopener" class="text-[12px] text-[#7f7871] hover:text-white">Archive →</a>
+                </div>
+                {substackEditions.map((ed) => (
+                  <a href={ed.link} target="_blank" rel="noopener" class="group flex items-baseline justify-between gap-4 py-2.5 border-b border-[#1b1917]">
+                    <span class="font-editorial text-[18px] leading-snug text-[#ede8e2] group-hover:text-white line-clamp-1">{ed.title}</span>
+                    <span class="text-[11px] text-[#5a544f] shrink-0">{ed.pubDate ? new Date(ed.pubDate).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}</span>
                   </a>
-                );
-              }) : (
-                <a href="https://productimpactpod.substack.com" target="_blank" rel="noopener" class="block py-3 text-[13px] text-[#ff6b4a] hover:text-[#ff8566]">Browse editions on Substack →</a>
-              )}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
-
         </div>
-      </div>
-    </section>
+      </section>
     )}
 
-
     {/* ══════════════════════════════════════════════════════════════
-        VERTICAL LIST 2 — CMS-configured theme/format filter
+        VERTICAL LIST 2 — CMS-configured
         ══════════════════════════════════════════════════════════════ */}
     {(() => {
-      const v2 = findSection("vertical2");
-      const v2Label = v2?.label ?? "Vertical List 2";
+      const v2Label = findSection("vertical2")?.label ?? "More to read";
       return sectionEnabled("vertical2") && vertical2Articles.length > 0 ? (
-        <section class="max-w-[1200px] mx-auto px-4 md:px-6 py-8 border-t border-[#141414]">
-          <div class="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-8">
-          <div class="pl-4 md:pl-8">
-            <div class="flex items-center justify-between mb-4">
-              <h2 class="text-[22px] md:text-[26px] font-extrabold text-white tracking-tight">
-                {v2Label} <span class="text-[#ff6b4a]">&#8250;</span>
+        <section class="max-w-[1200px] mx-auto px-4 md:px-6 pt-8 pb-12 border-t border-[#24211e]">
+          <div class="max-w-[760px]">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="font-editorial text-[32px] text-[#ede8e2] flex items-center gap-3">
+                <RingArt variant="glyph" seed="vertical2" tint="lavender" class="w-[26px] h-[26px]" />{v2Label}
               </h2>
-              <a href="/news/" class="text-[13px] text-[#666] hover:text-white font-medium transition-colors">View all</a>
+              <a href="/news/" class="text-[12px] text-[#7f7871] hover:text-white transition-colors">All stories →</a>
             </div>
-            <div class="divide-y divide-[#161616]">
-              {vertical2Articles.map((a) => {
-                const entities = [...(a.people ?? []), ...(a.organizations ?? []), ...(a.products ?? [])];
-                const author = authorDisplayName(a.author_slugs?.[0] ?? "");
-                const time = timeAgo(a.publish_date);
-                return (
-                  <a href={`/news/${a.slug}/`} class="group flex gap-4 py-4 items-start">
-                    <div class="w-[72px] h-[72px] md:w-[88px] md:h-[88px] rounded-lg overflow-hidden flex-shrink-0 bg-[#111]">
-                      {a.hero_image_url ? (
-                        <img src={a.hero_image_url} alt={a.title} class="w-full h-full object-cover group-hover:scale-[1.05] transition-transform duration-500" loading="lazy" />
-                      ) : (
-                        <div class="w-full h-full bg-gradient-to-br from-[#1a0e08] to-[#111]"></div>
-                      )}
-                    </div>
-                    <div class="flex-1 min-w-0 pt-0.5">
-                      <EntityHeadline title={a.title} entities={entities} tag="h3"
-                        class="text-[15px] md:text-[17px] font-bold text-[#e5e5e5] leading-[1.3] group-hover:text-white transition-colors inline" />
-                      {a.subtitle && <span class="hidden md:inline text-[14px] md:text-[16px] text-[#666]"> / {a.subtitle.length > 100 ? a.subtitle.slice(0, 100) + '…' : a.subtitle}</span>}
-                      <div class="flex items-center gap-2 mt-1.5 text-[11px]">
-                        <span class="font-semibold text-[#ff6b4a] uppercase tracking-wide">{author}</span>
-                        <span class="text-[#333]">|</span>
-                        <span class="text-[#555]">{time}</span>
-                      </div>
-                    </div>
-                  </a>
-                );
-              })}
-            </div>
-          </div>
-          <div class="hidden lg:block" />
+            {vertical2Articles.map((a) => {
+              const theme = a.themes?.[0];
+              const tint = themeRingColor(theme);
+              return (
+                <a href={`/news/${a.slug}/`} class="group grid grid-cols-[72px_1fr] md:grid-cols-[88px_1fr] gap-4 py-4 border-b border-[#1b1917] items-start">
+                  <div class="relative aspect-square rounded-sm overflow-hidden bg-[#151413]">
+                    {a.hero_image_url ? (
+                      <img src={a.hero_image_url} alt={a.title} class="w-full h-full object-cover" loading="lazy" decoding="async" width="176" height="176" />
+                    ) : (
+                      <RingArt variant="cover" seed={a.slug} tint={tint} calm class="w-full h-full" />
+                    )}
+                  </div>
+                  <div>
+                    <span class="text-[11px] font-semibold uppercase tracking-[0.14em]" style={`color:${ringTextHex(tint)}`}>{(theme && THEME_SHORT[theme]) || formatLabel(a.format)}</span>
+                    <h3 class="font-editorial text-[21px] leading-[1.18] text-[#ede8e2] group-hover:text-white transition-colors mt-1">{a.title}</h3>
+                    <div class="text-[12px] text-[#7f7871] mt-1.5">{authorDisplayName(a.author_slugs?.[0] ?? "")} · {timeAgo(a.publish_date)}</div>
+                  </div>
+                </a>
+              );
+            })}
           </div>
         </section>
       ) : null;
     })()}
 
+    {/* ══════════════════════════════════════════════════════════════
+        THEMES — ring shows each theme's share of coverage
+        ══════════════════════════════════════════════════════════════ */}
+    {sectionEnabled("themes") && (
+      <section class="max-w-[1200px] mx-auto px-4 md:px-6 pt-8 pb-12 border-t border-[#24211e]">
+        <div class="flex items-center justify-between mb-6">
+          <h2 class="font-editorial text-[32px] text-[#ede8e2] flex items-center gap-3">
+            <RingArt variant="glyph" seed="themes" tint="sky" class="w-[26px] h-[26px]" />Themes
+          </h2>
+          <a href="/themes/" class="text-[12px] text-[#7f7871] hover:text-white transition-colors">Browse all →</a>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {themeTiles.map((t) => (
+            <a href={`/themes/${t.slug}/`} class="group grid grid-cols-[54px_1fr] gap-4 items-center p-4 rounded-[14px] border border-[#1b1917] hover:border-[#3a3430] transition-colors">
+              <RingArt variant="progress" tint={t.tint} value={t.share} class="w-[54px] h-[54px] group-hover:rotate-[30deg] transition-transform duration-500" />
+              <div>
+                <div class="font-editorial text-[21px] leading-[1.1] text-[#ede8e2] group-hover:text-white">{t.name}</div>
+                <div class="text-[12px] text-[#5a544f] mt-1">{t.count} {t.count === 1 ? "story" : "stories"}</div>
+              </div>
+            </a>
+          ))}
+        </div>
+      </section>
+    )}
 
     {/* ══════════════════════════════════════════════════════════════
         PARTNERS
         ══════════════════════════════════════════════════════════════ */}
     {sectionEnabled("partners", "show_partners") && (
-    <section class="py-10 border-t border-[#141414]">
-      <div class="max-w-[1200px] mx-auto px-4 md:px-6">
+      <section class="max-w-[1200px] mx-auto px-4 md:px-6 pt-8 pb-14 border-t border-[#24211e]">
         <div class="flex items-center justify-between mb-6">
-          <h2 class="text-[22px] font-extrabold text-white tracking-tight">Our Partners</h2>
-          <a href="/partnerships/" class="text-[13px] text-[#666] hover:text-white font-medium transition-colors">Sponsorship info</a>
+          <h2 class="font-editorial text-[32px] text-[#ede8e2]">Our partners</h2>
+          <a href="/partnerships/" class="text-[12px] text-[#7f7871] hover:text-white transition-colors">Sponsorship info →</a>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
           {partners.map((p, i) => (
             <a href={p.url} target={p.url.startsWith('http') ? '_blank' : undefined} rel={p.url.startsWith('http') ? 'noopener' : undefined}
-              class="group block p-8 rounded-xl border border-[#161616] hover:border-[#282828] transition-all relative overflow-hidden min-h-[200px] flex flex-col justify-between" style={`background: linear-gradient(160deg, ${p.color}08, #0c0c0c 50%)`}>
+              class="group relative flex flex-col justify-between gap-6 p-7 rounded-[14px] border border-[#1b1917] hover:border-[#3a3430] transition-colors min-h-[190px] overflow-hidden">
               {p.logoUrl ? (
-                <div class={`flex items-center mb-3 ${i === 0 ? 'h-[88px]' : 'h-[48px]'}`}>
-                  <img src={p.logoUrl} alt={`${p.name} logo`} class={`object-contain opacity-80 group-hover:opacity-100 transition-opacity max-h-full ${i === 0 ? "max-w-[220px]" : "max-w-[200px]"}`} loading="lazy" />
+                <div class={`flex items-center ${i === 0 ? 'h-[72px]' : 'h-[44px]'}`}>
+                  <img src={p.logoUrl} alt={`${p.name} logo`} class={`object-contain max-h-full opacity-85 group-hover:opacity-100 transition-opacity ${i === 0 ? "max-w-[200px]" : "max-w-[190px]"}`} loading="lazy" />
                 </div>
               ) : (
-                <div class="flex items-center gap-2 mb-4">
-                  <div class="w-2.5 h-2.5 rounded-full" style={`background: ${p.color}; box-shadow: 0 0 8px ${p.color}30`}></div>
-                  <h3 class="text-[16px] font-bold text-white group-hover:text-[#ff6b4a] transition-colors">{p.name}</h3>
+                <div class="flex items-center gap-3">
+                  <RingArt variant="glyph" seed={p.name} tint={PARTNER_TINTS[i % PARTNER_TINTS.length]} class="w-[26px] h-[26px]" />
+                  <h3 class="font-editorial text-[24px] text-[#ede8e2]">{p.name}</h3>
                 </div>
               )}
-              <p class="text-[15px] text-[#888] leading-relaxed">{p.tagline}</p>
-              <svg class="absolute top-6 right-6 w-4 h-4 text-[#333] group-hover:text-[#ff6b4a] transition-colors" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17L17 7M17 7H7M17 7v10"/></svg>
+              <p class="text-[14px] text-[#7f7871] leading-relaxed">{p.tagline}</p>
+              <span class="absolute top-6 right-6 text-[#5a544f] group-hover:text-white transition-colors" aria-hidden="true">↗</span>
             </a>
           ))}
         </div>
-      </div>
-    </section>
+      </section>
     )}
-
 
   </main>
 
@@ -794,7 +640,7 @@ const jsonLd = {
   <Footer />
 </BaseLayout>
 
-{/* ── Carousel + Substack JS ── */}
+{/* ── Substack forms + episode modal JS ── */}
 <script is:inline>
 (function() {
   // Subscribe form — posts to /api/subscribe relay, no tab change.
@@ -866,13 +712,7 @@ const jsonLd = {
     });
   }
 
-  // Hero carousel — auto-rotate, dot navigation, swipe support.
-  var carousel = document.getElementById('hero-carousel');
-  var track = document.getElementById('hero-track');
-  var dots = document.getElementById('hero-dots');
-  var prevBtn = document.getElementById('hero-prev');
-  var nextBtn = document.getElementById('hero-next');
-  // Episode modal — wired before carousel guard so it works even if hero is hidden.
+  // Episode modal.
   var modal = document.getElementById('ep-modal');
   var closeBtn = document.getElementById('ep-modal-close');
   if (modal && closeBtn) {
@@ -952,50 +792,16 @@ const jsonLd = {
     });
   }
 
-  // Hero carousel — auto-rotate, dot navigation, swipe support.
-  if (carousel && track && dots) {
-    var slides = track.querySelectorAll('.hero-slide');
-    var dotBtns = dots.querySelectorAll('button');
-    if (slides.length) {
-      var current = 0;
-      var autoTimer;
-
-      function goTo(i) {
-        current = ((i % slides.length) + slides.length) % slides.length;
-        track.style.transform = 'translateX(-' + (current * 100) + '%)';
-        dotBtns.forEach(function(d, j) {
-          d.className = j === current
-            ? 'h-2 rounded-full bg-white w-6 transition-all'
-            : 'h-2 rounded-full bg-white/30 w-2 hover:bg-white/50 transition-all';
-        });
-      }
-
-      function next() { goTo(current + 1); }
-      function prev() { goTo(current - 1); }
-      function startAuto() { stopAuto(); autoTimer = setInterval(next, 6000); }
-      function stopAuto() { clearInterval(autoTimer); }
-
-      dotBtns.forEach(function(btn, i) {
-        btn.addEventListener('click', function() { goTo(i); startAuto(); });
-      });
-      if (prevBtn) prevBtn.addEventListener('click', function() { prev(); startAuto(); });
-      if (nextBtn) nextBtn.addEventListener('click', function() { next(); startAuto(); });
-
-      var touchStartX = 0;
-      track.addEventListener('touchstart', function(e) { touchStartX = e.touches[0].clientX; stopAuto(); }, { passive: true });
-      track.addEventListener('touchend', function(e) {
-        var diff = touchStartX - e.changedTouches[0].clientX;
-        if (Math.abs(diff) > 50) { diff > 0 ? next() : prev(); }
-        startAuto();
-      }, { passive: true });
-
-      startAuto();
-    }
-  }
 })();
 </script>
 
 <style is:global>
+  .hv3-spin { animation: hv3-spin 40s linear infinite; }
+  .hv3-spin-slow { animation: hv3-spin 120s linear infinite; }
+  @keyframes hv3-spin { to { rotate: 360deg; } }
+  @media (prefers-reduced-motion: reduce) {
+    .hv3-spin, .hv3-spin-slow { animation: none; }
+  }
   .scrollbar-hide {
     -ms-overflow-style: none;
     scrollbar-width: none;

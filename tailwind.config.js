@@ -83,10 +83,12 @@ export default {
       },
       fontFamily: {
         // Inter for body, Montserrat for display headings — matches Lovable
-        body: ["Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
-        sans: ["Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        body: ["Inter Variable", "Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        sans: ["Inter Variable", "Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
         display: ["Montserrat", "Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
         serif: ["ui-serif", "Georgia", "Cambria", "Times New Roman", "serif"],
+        // Editorial headline face (homepage v3 and onward).
+        editorial: ["Instrument Serif", "ui-serif", "Georgia", "serif"],
       },
       fontSize: {
         body: ["19px", { lineHeight: "1.75" }],

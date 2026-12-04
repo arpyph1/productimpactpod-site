@@ -12,6 +12,11 @@ export interface Props {
   entities?: string[]; // Optional additional slugs to highlight
   class?: string;
   tag?: "h1" | "h2" | "h3" | "span";
+  /** Colour for highlighted entity names. */
+  accent?: string;
+  /** When fewer than two known entities match, also highlight the most
+   *  prominent words. Off for the quieter editorial layouts. */
+  autoPick?: boolean;
 }
 
 const {
@@ -19,6 +24,8 @@ const {
   entities = [],
   class: className = "",
   tag = "h2",
+  accent = "#ff6b4a",
+  autoPick = true,
 } = Astro.props;
 
 // Global entity dictionary — names that get highlighted in any headline.
@@ -170,13 +177,13 @@ function highlightEntities(text: string, names: string[]): string {
     highlightedWordCount += wc;
     replacements.push({
       placeholder,
-      html: `<span style="color:#ff6b4a">${escapeHtml(name)}</span>`,
+      html: `<span style="color:${accent}">${escapeHtml(name)}</span>`,
       wordCount: wc,
     });
   });
 
   // Fallback: if fewer than 2 words highlighted, pick key words from the title
-  if (highlightedWordCount < 2) {
+  if (autoPick && highlightedWordCount < 2) {
     const remaining = result.replace(/\x00ENT\d+\x00/g, "");
     const words = remaining.match(/[A-Za-z0-9][\w'-]*/g) ?? [];
     const candidates = words
@@ -201,7 +208,7 @@ function highlightEntities(text: string, names: string[]): string {
       result = result.replace(regex, placeholder);
       replacements.push({
         placeholder,
-        html: `<span style="color:#ff6b4a">${escapeHtml(c.word)}</span>`,
+        html: `<span style="color:${accent}">${escapeHtml(c.word)}</span>`,
         wordCount: 1,
       });
     }
