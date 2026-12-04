@@ -10,13 +10,15 @@ import {
 import { fetchPodcastEpisodes, fetchSubstackEditions } from "@lib/rss";
 import { sanitizeHtml } from "@lib/sanitize";
 import { timeAgo } from "@lib/utils";
+import { normalizeImageUrl } from "@lib/assets";
 
 const articles = await getAllArticles();
 const rssEpisodes = await fetchPodcastEpisodes(12);
 const substackEditions = await fetchSubstackEditions(3);
 const siteUrl = "https://productimpactpod.com";
 
-// Display ad for sidebar — build pool of all active ads (image ads + house ad), pick random.
+// Display ad for sidebar — pool of all active ads (image ads + house ad);
+// one is shown at random per page view (see #home-ad-slot script).
 const displayAdsRaw = await getSiteSetting("display_ads");
 type ImageAd = { type: "image"; id: string; name: string; image_url: string; link_url: string; media_type?: string };
 type HouseAd = { type: "house"; eyebrow: string; logo_url: string; headline: string; body: string; link_url: string; link_text: string };
@@ -29,7 +31,6 @@ const houseAdCms = displayAdsRaw?.house_ad;
 if (houseAdCms?.active !== false && houseAdCms?.headline) {
   adPool.push({ type: "house" as const, ...houseAdCms });
 }
-const sidebarAd = adPool.length > 0 ? adPool[Math.floor(Math.random() * adPool.length)] : null;
 
 const hp = (await getSiteSetting("homepage")) ?? {};
 const seo = (await getSiteSetting("seo")) ?? {};
@@ -281,33 +282,44 @@ const jsonLd = {
 
           {/* Right: display ad (CMS) or ph1.ca house ad fallback. top-[96px] clears scrolled nav. */}
           <div class="hidden lg:block">
-            <div class="sticky top-[96px]">
-              {sidebarAd?.type === "image" ? (
-                <a href={sidebarAd.link_url} target="_blank" rel="noopener" id="home-ad-slot"
-                  class="group block rounded-xl border border-[#1a1a1a] bg-[#0a0a0a] overflow-hidden min-h-[400px] hover:border-[#333] transition-colors">
+            {/* Every active ad is rendered; the script below shows one at random
+                per page view, so rotation happens per visit rather than per build. */}
+            <div class="sticky top-[96px]" id="home-ad-slot">
+              {adPool.map((ad, i) => ad.type === "image" ? (
+                <a href={ad.link_url} target="_blank" rel="noopener sponsored" data-ad-item
+                  class={`group block rounded-xl border border-[#1a1a1a] bg-[#0a0a0a] overflow-hidden min-h-[400px] hover:border-[#333] transition-colors${i === 0 ? "" : " hidden"}`}>
                   <span class="text-[10px] font-bold uppercase tracking-wider text-[#444] px-4 pt-4 block">Advertisement</span>
-                  {sidebarAd.media_type === "video" ? (
-                    <video src={sidebarAd.image_url} autoplay muted loop playsinline class="w-full h-auto mt-3" />
+                  {ad.media_type === "video" ? (
+                    <video src={ad.image_url} autoplay muted loop playsinline class="w-full h-auto mt-3" />
                   ) : (
-                    <img src={sidebarAd.image_url} alt={sidebarAd.name} class="w-full h-auto mt-3" loading="lazy" />
+                    <img src={ad.image_url} alt={ad.name} class="w-full h-auto mt-3" loading="lazy" />
                   )}
                 </a>
-              ) : sidebarAd?.type === "house" ? (
-                <a href={sidebarAd.link_url} target="_blank" rel="noopener" id="home-ad-slot"
-                  class="group block rounded-xl border border-[#1e1208] bg-gradient-to-b from-[#140a04] to-[#0a0a0a] p-6 min-h-[400px] hover:border-[#ff6b4a]/30 transition-colors">
-                  <span class="text-[10px] font-bold uppercase tracking-wider text-[#ff6b4a]/60 mb-5 block">{sidebarAd.eyebrow}</span>
-                  {sidebarAd.logo_url && (
-                    <img src={sidebarAd.logo_url} alt="" class="h-10 w-auto mb-5 opacity-90 group-hover:opacity-100 transition-opacity" loading="lazy" />
+              ) : (
+                <a href={ad.link_url} target="_blank" rel="noopener" data-ad-item
+                  class={`group block rounded-xl border border-[#1e1208] bg-gradient-to-b from-[#140a04] to-[#0a0a0a] p-6 min-h-[400px] hover:border-[#ff6b4a]/30 transition-colors${i === 0 ? "" : " hidden"}`}>
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-[#ff6b4a]/60 mb-5 block">{ad.eyebrow}</span>
+                  {ad.logo_url && (
+                    <img src={normalizeImageUrl(ad.logo_url)} alt="" class="h-10 w-auto mb-5 opacity-90 group-hover:opacity-100 transition-opacity" loading="lazy" />
                   )}
-                  <p class="text-[15px] font-bold text-white leading-snug mb-3">{sidebarAd.headline}</p>
-                  <p class="text-[12px] text-[#666] leading-relaxed mb-6">{sidebarAd.body}</p>
+                  <p class="text-[15px] font-bold text-white leading-snug mb-3">{ad.headline}</p>
+                  <p class="text-[12px] text-[#666] leading-relaxed mb-6">{ad.body}</p>
                   <span class="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#ff6b4a] group-hover:text-[#ff8566] transition-colors">
-                    {sidebarAd.link_text}
+                    {ad.link_text}
                     <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
                   </span>
                 </a>
-              ) : null}
+              ))}
             </div>
+            {adPool.length > 1 && (
+              <script is:inline>
+                (function () {
+                  var items = document.querySelectorAll('#home-ad-slot [data-ad-item]');
+                  var pick = Math.floor(Math.random() * items.length);
+                  for (var i = 0; i < items.length; i++) items[i].classList.toggle('hidden', i !== pick);
+                })();
+              </script>
+            )}
           </div>
         </div>
       </section>
