@@ -26,8 +26,16 @@ const ALLOWED_ATTRS: Record<string, string[]> = {
   "*": ["class", "id", "lang", "dir"],
 };
 
+// A blockquote paragraph that starts with a dash ("— Jane Doe, Acme") is
+// the quote's attribution; tag it so the pull-quote style can set it apart.
+function markQuoteAttributions(html: string): string {
+  return html.replace(/<blockquote(?![^>]*twitter-tweet)([^>]*)>([\s\S]*?)<\/blockquote>/g, (_m, attrs, inner) =>
+    `<blockquote${attrs}>${inner.replace(/<p>\s*(?:—|–|-{1,2})\s*/g, '<p class="pq-cite">')}</blockquote>`,
+  );
+}
+
 export function sanitizeHtml(dirty: string): string {
-  return sanitize(dirty, {
+  return markQuoteAttributions(sanitize(dirty, {
     allowedTags: ALLOWED_TAGS,
     allowedAttributes: ALLOWED_ATTRS,
     allowedSchemes: ["http", "https", "mailto"],
@@ -38,5 +46,5 @@ export function sanitizeHtml(dirty: string): string {
       "platform.twitter.com",
     ],
     disallowedTagsMode: "discard",
-  });
+  }));
 }
