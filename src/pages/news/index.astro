@@ -20,13 +20,13 @@ const sectionLabel = navItem?.label ?? "News";
 const jsonLd = {
   "@context": "https://schema.org", "@type": "CollectionPage",
   name: `Product Impact ${sectionLabel}`, url: `${siteUrl}/news`,
-  description: "AI product impact — news, releases, and case studies.",
+  description: "AI Strategy News & Career Growth for Product Teams",
 };
 ---
 
 <BaseLayout
   title={`${sectionLabel} | Product Impact`}
-  description="AI product impact — news, releases, and case studies about the products transforming how we work and industries."
+  description="AI strategy news and career growth for product teams — independent analysis, playbooks, and research for designers, researchers, and PMs building with AI."
   canonicalUrl={`${siteUrl}/news/`}
   jsonLd={jsonLd}
 >
@@ -39,7 +39,7 @@ const jsonLd = {
         <span class="text-[16px] font-bold text-[#ff6b4a]">{articles.length}</span>
       </div>
       <p class="text-[14px] text-[#777] max-w-lg">
-        AI product impact — news, releases, and case studies about the products transforming how we work.
+        AI Strategy News & Career Growth for Product Teams
       </p>
     </header>
 

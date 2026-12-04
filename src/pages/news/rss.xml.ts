@@ -53,7 +53,7 @@ ${enclosureTag}
   <channel>
     <title>Product Impact — News</title>
     <link>${siteUrl}/news</link>
-    <description>AI product impact — news, releases, and case studies about the products transforming how we work and industries.</description>
+    <description>AI Strategy News & Career Growth for Product Teams</description>
     <language>en-us</language>
     <lastBuildDate>${now}</lastBuildDate>
     <atom:link href="${siteUrl}/news/rss.xml" rel="self" type="application/rss+xml" />
