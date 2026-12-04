@@ -4,13 +4,25 @@ import Nav from "@components/Nav.astro";
 import Footer from "@components/Footer.astro";
 import { fetchPodcastEpisodes, fetchSubstackEditions } from "@lib/rss";
 import { getSiteSetting, getActiveSponsors, getAllEpisodes } from "@lib/supabase";
+import RingArt from "@components/RingArt.astro";
+import EpisodeCover from "@components/EpisodeCover.astro";
+import RingFrame from "@components/RingFrame.astro";
+import { ringTextHex, type RingColor } from "@lib/rings";
+import { normalizeImageUrl } from "@lib/assets";
 
 const rssEpisodes = await fetchPodcastEpisodes(50);
 // Feed GUID → on-site episode page, so cards are crawlable links.
 const episodeSlugByGuid = new Map(
   (await getAllEpisodes()).filter((e) => e.slug).map((e) => [e.episode_guid, e.slug as string]),
 );
-const substackEditions = await fetchSubstackEditions(8);
+const substackEditions = await fetchSubstackEditions(5);
+
+const latest = rssEpisodes[0];
+const latestSlug = latest ? episodeSlugByGuid.get(latest.guid) : undefined;
+const COVER_TINTS: RingColor[] = ["green", "purple", "yellow", "rust", "sky", "orange"];
+const STAT_TINTS: RingColor[] = ["red", "yellow", "sky"];
+const STAT_VALUES = [0.98, 1, 0.8];
+const HOST_TINTS: RingColor[] = ["red", "sky"];
 const siteUrl = "https://productimpactpod.com";
 
 const pc = (await getSiteSetting("podcast")) ?? {};
@@ -101,101 +113,117 @@ const jsonLd = [
   jsonLd={jsonLd}
 >
   <Nav logoSrc="/nav-logo-full.png" />
+  <RingArt variant="stripe" seed="podcast-top" height={10} rows={2} class="block w-full h-[10px]" />
 
-  <main>
+  <main class="bg-[#0c0b0a]">
 
-    {/* ═══ HERO — Title + platforms + 3 staircase vertical videos ═══ */}
-    <section class="relative bg-[#080808] pt-8 pb-6 text-center">
-      <div class="max-w-[900px] mx-auto px-6">
-        <h1 class="font-extrabold uppercase leading-[0.92] tracking-tight text-white mb-6" style="font-size: clamp(2.4rem, 6vw, 5rem); letter-spacing: -0.03em;">
-          Product Impact<br />Podcast
+    {/* ═══ HERO — title, platforms, latest episode on its sleeve ═══ */}
+    <section class="max-w-[1200px] mx-auto px-4 md:px-6 pt-10 md:pt-14 pb-12 grid grid-cols-1 lg:grid-cols-[1fr_520px] gap-10 lg:gap-14 items-center">
+      <div>
+        <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7f7871] flex items-center gap-2">
+          <RingArt variant="mini" tint="red" class="w-3 h-3" />The podcast
+        </div>
+        <h1 class="font-editorial text-[#ede8e2] mt-4 leading-[0.95]" style="font-size: clamp(3rem, 8vw, 5.6rem); letter-spacing: -0.01em;">
+          Product Impact<br /><em class="text-[#b9b2aa]">Podcast</em>
         </h1>
-
-        <div class="flex flex-wrap items-center justify-center gap-4 mb-8">
-          <a href={show.spotify} target="_blank" rel="noopener" class="flex items-center gap-2.5 px-6 py-3 rounded-full border border-[#222] text-[14px] font-medium text-white hover:border-[#1DB954]/50 transition-all">
-            <svg viewBox="0 0 168 168" class="w-5 h-5"><path fill="#1DB954" d="M83.996.277C37.747.277.253 37.77.253 84.019c0 46.251 37.494 83.741 83.743 83.741 46.254 0 83.744-37.49 83.744-83.741 0-46.246-37.49-83.738-83.745-83.738l.001-.004zm38.404 120.78a5.217 5.217 0 01-7.18 1.73c-19.662-12.01-44.414-14.73-73.564-8.07a5.222 5.222 0 01-6.249-3.93 5.213 5.213 0 013.926-6.25c31.9-7.291 59.263-4.15 81.337 9.34 2.46 1.51 3.24 4.72 1.73 7.18zm10.25-22.805c-1.89 3.075-5.91 4.045-8.98 2.155-22.51-13.839-56.823-17.846-83.448-9.764-3.453 1.043-7.1-.903-8.148-4.35a6.538 6.538 0 014.354-8.143c30.413-9.228 68.222-4.758 94.072 11.127 3.07 1.89 4.04 5.91 2.15 8.976zm.88-23.744c-26.99-16.031-71.52-17.505-97.289-9.684-4.138 1.255-8.514-1.081-9.768-5.219a7.835 7.835 0 015.221-9.771c29.581-8.98 78.756-7.245 109.83 11.202a7.823 7.823 0 012.74 10.733c-2.2 3.722-7.02 4.949-10.73 2.739z"/></svg>
-            Spotify
-          </a>
-          <a href={show.apple} target="_blank" rel="noopener" class="flex items-center gap-2.5 px-6 py-3 rounded-full border border-[#222] text-[14px] font-medium text-white hover:border-[#B150E2]/50 transition-all">
-            <svg viewBox="0 0 32 32" class="w-5 h-5"><path fill="#BC5FE8" d="M16 0C7.163 0 0 7.163 0 16s7.163 16 16 16 16-7.163 16-16S24.837 0 16 0zm0 4.8a11.2 11.2 0 110 22.4 11.2 11.2 0 010-22.4zm0 3.2a8 8 0 100 16 8 8 0 000-16zm0 2.4a2.8 2.8 0 110 5.6 2.8 2.8 0 010-5.6zm-1.6 7.2h3.2l.8 7.6h-4.8l.8-7.6z"/></svg>
-            Apple Podcasts
-          </a>
-          <a href={show.youtube} target="_blank" rel="noopener" class="flex items-center gap-2.5 px-6 py-3 rounded-full border border-[#222] text-[14px] font-medium text-white hover:border-[#FF0000]/50 transition-all">
-            <svg viewBox="0 0 24 24" class="w-5 h-5"><path fill="#FF0000" d="M23.498 6.186a3.016 3.016 0 00-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 00.502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 002.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 002.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
-            YouTube
-          </a>
+        <p class="font-editorial text-[24px] md:text-[26px] text-[#f39e4f] leading-[1.15] mt-5">{heroTagline}</p>
+        <p class="text-[16px] text-[#b9b2aa] leading-relaxed mt-3 max-w-[560px]">{heroDescription}</p>
+        <div class="flex flex-wrap items-center gap-2.5 mt-7">
+          {[
+            { name: "Spotify", url: show.spotify, dot: "#1DB954" },
+            { name: "Apple Podcasts", url: show.apple, dot: "#BC5FE8" },
+            { name: "YouTube", url: show.youtube, dot: "#FF3B30" },
+          ].map((p) => (
+            <a href={p.url} target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-[#3a3430] text-[13px] font-medium text-[#ede8e2] hover:border-[#7f7871] hover:bg-white/[0.03] transition-colors">
+              <span class="w-2 h-2 rounded-full" style={`background:${p.dot}`}></span>{p.name}
+            </a>
+          ))}
+          <a href="/podcast/rss.xml" class="inline-flex items-center px-4 py-2.5 rounded-full border border-[#3a3430] text-[13px] font-medium text-[#b9b2aa] hover:text-white hover:border-[#7f7871] transition-colors">RSS</a>
         </div>
       </div>
 
-      {/* 3 staircase vertical video cards — loaded client-side for fresh data */}
-      <div class="max-w-[700px] mx-auto px-6 mb-8"
-        data-sb-url={import.meta.env.PUBLIC_SUPABASE_URL}
-        data-sb-key={import.meta.env.PUBLIC_SUPABASE_ANON_KEY}
-        id="shorts-container">
-        <div class="hidden md:grid md:grid-cols-3 gap-5 items-start" id="shorts-desktop">
-          {shortLabels.map((label, i) => (
-            <div style={`margin-top: ${i * 2.5}rem;`} data-short-slot={i}>
-              <div class="relative rounded-xl overflow-hidden bg-[#111] border border-dashed border-[#1c1c1c] animate-pulse" style="aspect-ratio: 9/16;">
-                <div class="absolute inset-0 flex items-center justify-center p-4 text-center">
-                  <span class="text-xs text-[#555]">Loading {label}…</span>
-                </div>
-              </div>
-            </div>
-          ))}
+      {latest && (
+        <div>
+          <a {...(latestSlug ? { href: `/episodes/${latestSlug}/` } : { href: "#episodes" })} data-ep-card data-ep-index="0" class="group block" aria-label={`Play latest episode: ${latest.title}`}>
+            <EpisodeCover variant="sleeve" imageUrl={latest.imageUrl} title={latest.title} seed={latest.guid || latest.title} loading="eager" play class="max-w-[520px]" />
+          </a>
+          <div class="mt-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#ef584d]">
+            Latest{latest.episodeNumber ? ` · Ep. ${latest.episodeNumber}` : ""}{latest.duration ? ` · ${latest.duration}` : ""}
+          </div>
+          <h2 class="font-editorial text-[28px] md:text-[32px] leading-[1.08] text-[#ede8e2] mt-2">{latest.title}</h2>
+          <div class="text-[12px] text-[#7f7871] mt-2">
+            {latest.pubDate ? new Date(latest.pubDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : ""}
+            {latestSlug && <> · <a href={`/episodes/${latestSlug}/`} class="text-[#b9b2aa] hover:text-white underline decoration-[#3a3430] underline-offset-4">Show notes &amp; transcript →</a></>}
+          </div>
         </div>
-        <div class="md:hidden flex gap-4 overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-2 -mx-6 px-6" id="shorts-mobile">
-          {shortLabels.map((label, i) => (
-            <div class="snap-center shrink-0" style="width: 55vw; max-width: 220px;" data-short-slot-m={i}>
-              <div class="relative rounded-xl overflow-hidden bg-[#111] border border-dashed border-[#1c1c1c] animate-pulse" style="aspect-ratio: 9/16;">
-                <div class="absolute inset-0 flex items-center justify-center p-3 text-center">
-                  <span class="text-[10px] text-[#555]">Loading…</span>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+      )}
+    </section>
 
-      <div class="max-w-[600px] mx-auto px-6">
-        <p class="text-[18px] text-[#aaa] font-light leading-relaxed mb-3">{heroTagline}</p>
-        <p class="text-[15px] text-[#777] leading-relaxed">
-          {heroDescription}
-        </p>
+    {/* ═══ CLIPS — 3 staircase vertical shorts, loaded client-side ═══ */}
+    <section class="border-t border-[#24211e]">
+      <div class="max-w-[1200px] mx-auto px-4 md:px-6 py-12 grid grid-cols-1 md:grid-cols-[1fr_640px] gap-8 items-start">
+        <div class="md:pt-6">
+          <h2 class="font-editorial text-[32px] text-[#ede8e2] flex items-center gap-3">
+            <RingArt variant="glyph" seed="clips" tint="orange" class="w-[26px] h-[26px]" />Clips
+          </h2>
+          <p class="text-[15px] text-[#b9b2aa] leading-relaxed mt-3 max-w-[340px]">Short cuts from recent episodes, straight from our YouTube channel.</p>
+          <a href={show.youtube} target="_blank" rel="noopener" class="inline-block mt-4 text-[13px] text-[#b9b2aa] hover:text-white underline decoration-[#3a3430] underline-offset-4">More on YouTube →</a>
+        </div>
+        <div
+          data-sb-url={import.meta.env.PUBLIC_SUPABASE_URL}
+          data-sb-key={import.meta.env.PUBLIC_SUPABASE_ANON_KEY}
+          id="shorts-container">
+          <div class="hidden md:grid md:grid-cols-3 gap-5 items-start" id="shorts-desktop">
+            {shortLabels.map((label, i) => (
+              <div style={`margin-top: ${i * 2.5}rem;`} data-short-slot={i}>
+                <div class="relative rounded-lg overflow-hidden bg-[#151413] border border-[#24211e] animate-pulse" style="aspect-ratio: 9/16;">
+                  <div class="absolute inset-0 flex items-center justify-center p-4 text-center">
+                    <span class="text-xs text-[#5a544f]">Loading {label}…</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div class="md:hidden flex gap-4 overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-2 -mx-4 px-4" id="shorts-mobile">
+            {shortLabels.map((label, i) => (
+              <div class="snap-center shrink-0" style="width: 55vw; max-width: 220px;" data-short-slot-m={i}>
+                <div class="relative rounded-lg overflow-hidden bg-[#151413] border border-[#24211e] animate-pulse" style="aspect-ratio: 9/16;">
+                  <div class="absolute inset-0 flex items-center justify-center p-3 text-center">
+                    <span class="text-[10px] text-[#5a544f]">Loading…</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </section>
 
-
     {/* ═══ EPISODES GRID ═══ */}
-    <section class="py-12 border-t border-[#1c1c1c]">
-      <div class="max-w-[1200px] mx-auto px-4 md:px-6">
-        <div class="flex items-baseline justify-between mb-8">
-          <h2 class="text-[20px] md:text-[26px] font-extrabold uppercase tracking-tight text-white">Product Impact Podcast Episodes</h2>
-          <a href="/podcast/rss.xml" target="_blank" rel="noopener" class="text-[12px] text-[#ff6b4a] font-semibold hover:text-[#ff8566] transition-colors">{rssEpisodes.length} Live RSS</a>
+    <section id="episodes" class="border-t border-[#24211e] scroll-mt-24">
+      <div class="max-w-[1200px] mx-auto px-4 md:px-6 py-12">
+        <div class="flex flex-wrap items-end justify-between gap-3 mb-8">
+          <h2 class="font-editorial text-[32px] md:text-[36px] leading-[1.05] text-[#ede8e2] flex items-center gap-3">
+            <RingArt variant="glyph" seed="all-episodes" tint="red" class="w-[26px] h-[26px] shrink-0" />All episodes
+          </h2>
+          <div class="flex items-center gap-4 text-[12px] text-[#7f7871]">
+            <a href="/episodes/" class="hover:text-white transition-colors">Search &amp; filter by theme →</a>
+            <a href="/podcast/rss.xml" target="_blank" rel="noopener" class="hover:text-white transition-colors">{rssEpisodes.length} episodes · RSS</a>
+          </div>
         </div>
 
-        <div class="grid grid-cols-3 md:grid-cols-5 gap-2.5" id="podcast-episode-grid">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-6 gap-y-9" id="podcast-episode-grid">
           {rssEpisodes.map((ep, i) => {
-            const epLabel = ep.episodeNumber ? `EP ${ep.episodeNumber}` : "";
+            const epLabel = ep.episodeNumber ? `Ep. ${ep.episodeNumber}` : "Episode";
             const date = ep.pubDate ? new Date(ep.pubDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
             const epSlug = episodeSlugByGuid.get(ep.guid);
             const CardTag = epSlug ? "a" : "button";
             return (
               <CardTag {...(epSlug ? { href: `/episodes/${epSlug}/` } : { type: "button" })} class={`group block text-left w-full ${i >= 10 ? 'hidden' : ''}`} data-ep-card data-ep-index={i} aria-label={`Open episode: ${ep.title}`}>
-                <div class="relative aspect-square rounded-lg overflow-hidden mb-1 border border-[#1c1c1c]">
-                  {ep.imageUrl ? (
-                    <img src={ep.imageUrl} alt={ep.title} width="300" height="300" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" loading={i === 0 ? "eager" : "lazy"} decoding="async" />
-                  ) : (
-                    <div class="w-full h-full bg-[#111] flex items-center justify-center"><span class="text-[22px]">🎙</span></div>
-                  )}
-                  <div class="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                    <div class="w-8 h-8 rounded-full bg-white/90 flex items-center justify-center shadow-xl">
-                      <svg class="w-3.5 h-3.5 text-black ml-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-                    </div>
-                  </div>
-                  {epLabel && <div class="absolute bottom-1 left-1 text-[8px] font-bold text-white bg-black/60 backdrop-blur-sm px-1.5 py-0.5 rounded">{epLabel}</div>}
-                </div>
-                <h3 class="text-[10px] font-semibold text-[#ccc] group-hover:text-white leading-snug line-clamp-2 mb-0.5 transition-colors">{ep.title}</h3>
-                <div class="text-[8px] text-[#555]">{date}</div>
+                <EpisodeCover imageUrl={ep.imageUrl} title={ep.title} seed={ep.guid || ep.title} tint={COVER_TINTS[i % COVER_TINTS.length]} loading={i === 0 ? "eager" : "lazy"} play />
+                <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7f7871] mt-3.5">{epLabel}{ep.duration ? ` · ${ep.duration}` : ""}</div>
+                <h3 class="font-editorial text-[19px] leading-[1.18] text-[#ede8e2] group-hover:text-white mt-1 line-clamp-3 transition-colors">{ep.title}</h3>
+                <div class="text-[12px] text-[#5a544f] mt-1.5">{date}</div>
               </CardTag>
             );
           })}
@@ -215,223 +243,205 @@ const jsonLd = [
 
         {/* Episode modal */}
         <div id="episode-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="episode-modal-title">
-          <div class="relative w-full max-w-[760px] max-h-[90vh] bg-[#0c0c0c] border border-[#1c1c1c] rounded-2xl overflow-hidden flex flex-col">
-            <button type="button" id="episode-modal-close" class="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-black/60 hover:bg-black/90 border border-[#222] flex items-center justify-center text-white" aria-label="Close">
+          <div class="relative w-full max-w-[760px] max-h-[90vh] bg-[#100e0d] border border-[#24211e] rounded-2xl overflow-hidden flex flex-col">
+            <button type="button" id="episode-modal-close" class="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-black/60 hover:bg-black/90 border border-[#3a3430] flex items-center justify-center text-white" aria-label="Close">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 6l12 12M6 18L18 6"/></svg>
             </button>
 
             <div class="overflow-y-auto px-6 md:px-8 pt-6 md:pt-8 pb-6">
               <div class="flex items-start gap-4 mb-5">
-                <img id="episode-modal-image" src="" alt="" class="w-20 h-20 md:w-28 md:h-28 rounded-lg object-cover border border-[#1c1c1c] flex-shrink-0" />
+                <img id="episode-modal-image" src="" alt="" class="w-20 h-20 md:w-28 md:h-28 rounded-md object-cover border border-[#24211e] flex-shrink-0" />
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-2 mb-2 flex-wrap">
-                    <span id="episode-modal-eplabel" class="hidden text-[10px] font-bold text-[#ff6b4a] uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#ff6b4a]/10"></span>
-                    <span id="episode-modal-date" class="text-[11px] text-[#666]"></span>
-                    <span id="episode-modal-duration" class="text-[11px] text-[#666]"></span>
+                    <span id="episode-modal-eplabel" class="hidden text-[11px] font-semibold text-[#ef584d] uppercase tracking-[0.14em]"></span>
+                    <span id="episode-modal-date" class="text-[12px] text-[#7f7871]"></span>
+                    <span id="episode-modal-duration" class="text-[12px] text-[#7f7871]"></span>
                   </div>
-                  <h3 id="episode-modal-title" class="text-[20px] md:text-[24px] font-extrabold text-white leading-tight tracking-tight">Episode title</h3>
+                  <h3 id="episode-modal-title" class="font-editorial text-[26px] md:text-[30px] text-[#ede8e2] leading-[1.08]">Episode title</h3>
                 </div>
               </div>
 
               <audio id="episode-modal-audio" controls preload="none" class="w-full mb-6" style="filter: invert(0.92) hue-rotate(180deg);">Your browser does not support audio playback.</audio>
 
               <div class="flex flex-wrap gap-2 mb-6" id="episode-modal-platform-links">
-                <a id="episode-modal-anchor" href="#" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#161616] border border-[#222] text-[12px] font-semibold text-[#ccc] hover:text-white hover:border-[#333] transition-colors">
+                <a id="episode-modal-anchor" href="#" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#3a3430] text-[12px] font-semibold text-[#ede8e2] hover:border-[#7f7871] transition-colors">
                   Open episode page →
                 </a>
               </div>
 
-              <div id="episode-modal-description" class="prose prose-invert max-w-none text-[14px] text-[#bbb] leading-relaxed"></div>
+              <div id="episode-modal-description" class="prose prose-invert max-w-none text-[15px] text-[#b9b2aa] leading-relaxed"></div>
             </div>
           </div>
         </div>
 
         {rssEpisodes.length > 10 && (
-          <div class="text-center mt-8">
-            <button id="podcast-load-more" class="text-[13px] text-[#888] hover:text-white font-medium border border-[#222] rounded-full px-6 py-2 transition-colors">
-              ↓ Load more episodes
+          <div class="text-center mt-10">
+            <button id="podcast-load-more" class="text-[13px] text-[#b9b2aa] hover:text-white font-medium border border-[#3a3430] hover:border-[#7f7871] rounded-full px-6 py-2.5 transition-colors">
+              Load more episodes
             </button>
           </div>
         )}
       </div>
     </section>
 
-
     {/* ═══ STATS ═══ */}
-    <section class="py-16 border-t border-[#1c1c1c]">
-      <div class="max-w-[1200px] mx-auto px-4 md:px-6">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-12 text-center">
-          {stats.map((s) => (
-            <div class="flex flex-col items-center gap-3">
-              <span class="font-extrabold text-[#ff6b4a] leading-none" style="font-size: clamp(2.5rem, 5vw, 4.5rem);">{s.value}</span>
-              <span class="text-[11px] font-semibold uppercase tracking-[0.15em] text-[#666]">{s.label}</span>
+    <section class="border-t border-[#24211e]">
+      <div class="max-w-[1200px] mx-auto px-4 md:px-6 grid grid-cols-1 md:grid-cols-3">
+        {stats.map((s, i) => (
+          <div class={`flex items-center gap-5 py-8 md:px-6 ${i ? "border-t md:border-t-0 md:border-l border-[#24211e]" : ""}`}>
+            <RingArt variant="progress" tint={STAT_TINTS[i % STAT_TINTS.length]} value={STAT_VALUES[i % STAT_VALUES.length]} class="w-[58px] h-[58px] shrink-0" />
+            <div>
+              <div class="font-editorial text-[44px] leading-none text-[#ede8e2]">{s.value}</div>
+              <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7f7871] mt-1.5">{s.label}</div>
             </div>
-          ))}
-        </div>
+          </div>
+        ))}
       </div>
     </section>
 
-
-    {/* ═══ SUBSCRIBE ═══ */}
-    <section class="py-10 border-t border-[#1c1c1c]">
-      <div class="max-w-md mx-auto px-6 text-center">
-        <span class="inline-block text-[11px] font-bold uppercase tracking-[0.15em] text-[#ff6b4a] mb-5">Never miss our AI strategy resources</span>
-        <form id="podcast-substack-form" class="flex items-stretch gap-0">
-          <input type="email" id="podcast-substack-email" placeholder="Type your email..." required
-            class="flex-1 min-w-0 px-4 py-3 bg-[#111] border border-[#222] rounded-l-lg text-[16px] text-white placeholder:text-[#555] focus:outline-none focus:border-[#ff6b4a] transition-colors" />
-          <button type="submit" class="px-5 py-3 bg-[#ff6b4a] text-white text-[14px] font-bold rounded-r-lg hover:bg-[#ff8566] transition-colors shrink-0">Subscribe</button>
-        </form>
-      </div>
-    </section>
-
-
-    {/* ═══ HOSTS — large photos, vertically offset ═══ */}
-    <section class="py-16 border-t border-[#1c1c1c]">
-      <div class="max-w-[900px] mx-auto px-4 md:px-6">
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-10">
+    {/* ═══ HOSTS ═══ */}
+    <section class="border-t border-[#24211e]">
+      <div class="max-w-[1200px] mx-auto px-4 md:px-6 py-14">
+        <h2 class="font-editorial text-[32px] text-[#ede8e2] flex items-center gap-3 mb-10">
+          <RingArt variant="glyph" seed="hosts" tint="yellow" class="w-[26px] h-[26px]" />Your hosts
+        </h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-12">
           {hosts.map((host: any, i: number) => (
-            <div class={`text-center md:text-left ${i === 1 ? 'md:mt-16' : ''}`}>
-              <div class="w-full max-w-[260px] aspect-[260/340] rounded-xl overflow-hidden mx-auto md:mx-0 mb-5 border border-[#1c1c1c]">
-                <img src={host.photo} alt={host.name} class="w-full h-full object-cover" loading="lazy" />
+            <div class="grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-6 items-center">
+              <RingFrame seed={host.name} tint={HOST_TINTS[i % HOST_TINTS.length]} src={normalizeImageUrl(host.photo)} alt={host.name} class="w-[200px] max-w-full mx-auto sm:mx-0" />
+              <div class="text-center sm:text-left">
+                <div class="text-[11px] font-semibold uppercase tracking-[0.14em]" style={`color:${ringTextHex(HOST_TINTS[i % HOST_TINTS.length])}`}>{host.role}</div>
+                <h3 class="font-editorial text-[32px] leading-[1.05] text-[#ede8e2] mt-1.5">{host.name}</h3>
+                <p class="text-[14px] text-[#b9b2aa] leading-relaxed mt-3">{host.bio}</p>
+                {host.linkedin && (
+                  <a href={host.linkedin} target="_blank" rel="noopener" class="inline-block mt-3 text-[13px] text-[#b9b2aa] hover:text-white underline decoration-[#3a3430] underline-offset-4">LinkedIn →</a>
+                )}
               </div>
-              <div class="flex items-center gap-2 justify-center md:justify-start mb-2">
-                <h3 class="text-[22px] font-extrabold text-white">{host.name}</h3>
-                <span class="text-[10px] font-bold uppercase tracking-wider text-[#ff6b4a] bg-[#ff6b4a]/10 px-2 py-0.5 rounded">{host.role}</span>
-              </div>
-              <p class="text-[14px] text-[#888] leading-relaxed mb-3">{host.bio}</p>
-              <a href={host.linkedin} target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 text-[12px] text-[#666] hover:text-[#0077B5] transition-colors">
-                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
-                LinkedIn
-              </a>
             </div>
           ))}
         </div>
       </div>
     </section>
 
-
-    {/* ═══ SPONSORS — PH1 logo much bigger ═══ */}
-    <section class="py-12 border-t border-[#1c1c1c]">
-      <div class="max-w-[1200px] mx-auto px-4 md:px-6">
-        <h2 class="text-[22px] font-extrabold uppercase tracking-tight text-white mb-8">Our Partners</h2>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-px bg-[#1c1c1c]">
-          {sponsors.map((s, i) => (
-            <a href={s.url} target="_blank" rel="noopener" class="group flex flex-col justify-between p-8 bg-[#080808] hover:bg-[#0c0c0c] transition-colors min-h-[220px]">
-              <div class="mb-6">
-                <div class={`flex items-center ${i === 0 ? 'h-[100px]' : 'h-[70px]'}`}>
-                  <img src={s.logoUrl} alt={`${s.name} logo`} class={`object-contain opacity-80 group-hover:opacity-100 transition-opacity ${i === 0 ? 'max-h-full max-w-[300px]' : 'max-h-full max-w-[280px]'}`} loading="lazy" />
-                </div>
-              </div>
-              <div class="flex items-end justify-between gap-4">
-                <p class="text-[18px] text-[#888] leading-relaxed max-w-[340px]">{s.tagline}</p>
-                <svg class="w-7 h-7 text-[#ff6b4a] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17L17 7M17 7H7M17 7v10"/></svg>
-              </div>
-            </a>
-          ))}
+    {/* ═══ SUBSTACK NEWSLETTER — signup + recent editions ═══ */}
+    <section class="border-t border-[#24211e]">
+      <div class="max-w-[1200px] mx-auto px-4 md:px-6 py-12 grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-10 items-start">
+        <div>
+          <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#ecc94e]">Substack newsletter</div>
+          <h2 class="font-editorial text-[34px] md:text-[38px] leading-[1.05] text-[#ede8e2] mt-3">AI Strategy News for Product Teams</h2>
+          <form id="podcast-substack-form" class="flex items-center mt-6 rounded-full border border-[#3a3430] bg-[#0c0b0a] pl-4 pr-1 py-1 focus-within:border-[#7f7871] transition-colors">
+            <input type="email" id="podcast-substack-email" placeholder="you@company.com" required
+              class="flex-1 min-w-0 bg-transparent text-[15px] text-white placeholder:text-[#5a544f] focus:outline-none py-2" />
+            <button type="submit" class="px-5 py-2.5 rounded-full bg-[#ecc94e] text-[#14110f] text-[13px] font-semibold hover:brightness-105 transition shrink-0">Subscribe</button>
+          </form>
+          <p class="text-[12px] text-[#5a544f] mt-3">Free on <a href={show.substack} target="_blank" rel="noopener" class="text-[#b9b2aa] hover:text-white">Substack</a>. Unsubscribe anytime.</p>
         </div>
-
-        <div class="mt-6 flex flex-wrap items-center justify-between gap-4 p-6 rounded-xl border border-[#1c1c1c] bg-[#0a0a0a]">
-          <div class="min-w-0 flex-1">
-            <p class="text-[16px] font-bold text-white">Interested in sponsoring?</p>
-            <p class="text-[13px] text-[#666] mt-0.5">Reach thousands of product leaders and organizational product adoption leaders</p>
+        {substackEditions.length > 0 && (
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7f7871]">Recent editions</span>
+              <a href={`${show.substack.replace(/\/$/, "")}/archive`} target="_blank" rel="noopener" class="text-[13px] text-[#b9b2aa] hover:text-white">Full archive →</a>
+            </div>
+            <div class="border-t border-[#24211e]">
+              {substackEditions.map((ed) => {
+                const date = ed.pubDate ? new Date(ed.pubDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+                return (
+                  <a href={ed.link} target="_blank" rel="noopener" class="group flex items-start gap-4 py-4 px-3 -mx-3 border-b border-[#24211e] rounded-md hover:bg-white/[0.03] transition-colors">
+                    <div class="flex-1 min-w-0">
+                      <h3 class="font-editorial text-[22px] leading-[1.15] text-[#ede8e2] group-hover:text-white underline decoration-transparent group-hover:decoration-[#ecc94e] underline-offset-4 transition-colors">{ed.title}</h3>
+                      {ed.description && <p class="text-[14px] text-[#7f7871] line-clamp-2 leading-relaxed mt-1">{ed.description}</p>}
+                      <div class="text-[12px] text-[#5a544f] mt-1.5">{date}</div>
+                    </div>
+                    <span class="mt-1 shrink-0 text-[13px] font-semibold text-[#b9b2aa] group-hover:text-[#ecc94e] transition-colors" aria-hidden="true">Read →</span>
+                  </a>
+                );
+              })}
+            </div>
           </div>
-          <a href="/partnerships/" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#ff6b4a] text-white text-[13px] font-bold hover:bg-[#ff8566] transition-colors shrink-0">
-            Get in Touch <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17L17 7M17 7H7M17 7v10"/></svg>
-          </a>
-        </div>
+        )}
       </div>
     </section>
-
-
-    {/* ═══ SUBSTACK EDITIONS ═══ */}
-    {substackEditions.length > 0 && (
-      <section class="py-12 border-t border-[#1c1c1c]">
-        <div class="max-w-[900px] mx-auto px-4 md:px-6">
-          <h2 class="text-[22px] font-extrabold uppercase tracking-tight text-white mb-8">AI Strategy & Value Creation</h2>
-          <div class="divide-y divide-[#1c1c1c]">
-            {substackEditions.map((ed) => {
-              const date = ed.pubDate ? new Date(ed.pubDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
-              return (
-                <a href={ed.link} target="_blank" rel="noopener" class="group block py-4">
-                  <h3 class="text-[16px] font-bold text-[#ddd] group-hover:text-white leading-snug mb-1 transition-colors">{ed.title}</h3>
-                  <p class="text-[13px] text-[#666] line-clamp-2 leading-relaxed mb-1">{ed.description}</p>
-                  <div class="text-[11px] text-[#555]">{date}</div>
-                </a>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-    )}
-
 
     {/* ═══ TESTIMONIALS — animated slider ═══ */}
-    <section class="py-14 border-t border-[#1c1c1c] overflow-hidden">
-      <div class="max-w-[800px] mx-auto px-4 md:px-6 text-center">
-        <div class="relative min-h-[120px]" id="testimonial-slider">
-          {testimonials.map((t, i) => (
-            <div class={`testimonial-slide absolute inset-0 flex items-center justify-center transition-opacity duration-700 ${i === 0 ? 'opacity-100' : 'opacity-0'}`} data-slide-idx={i}>
-              <p class="text-[18px] md:text-[22px] text-[#ccc] leading-relaxed italic font-light max-w-[640px]">&ldquo;{t}&rdquo;</p>
-            </div>
-          ))}
-        </div>
-        {/* Dots */}
-        <div class="flex items-center justify-center gap-2 mt-6" id="testimonial-dots">
-          {testimonials.map((_, i) => (
-            <button class={`w-2 h-2 rounded-full transition-all ${i === 0 ? 'bg-[#ff6b4a] w-5' : 'bg-white/20 hover:bg-white/40'}`} data-t-dot={i} aria-label={`Quote ${i + 1}`}></button>
-          ))}
-        </div>
-      </div>
-    </section>
-
-
-    {/* ═══ ABOUT / FAQ — large title, progressive disclosure ═══ */}
-    <section class="py-14 border-t border-[#1c1c1c]">
-      <div class="max-w-[1100px] mx-auto px-4 md:px-6">
-        <div class="grid grid-cols-1 md:grid-cols-[1fr_1fr] gap-10 items-start">
-          {/* Left: large title */}
-          <div>
-            <h2 class="text-[32px] md:text-[40px] font-extrabold uppercase tracking-tight text-white leading-[1.05]">
-              About Product<br />Impact Podcast
-            </h2>
+    <section class="border-t border-[#24211e] overflow-hidden">
+      <div class="max-w-[1200px] mx-auto px-4 md:px-6 py-14 grid grid-cols-1 md:grid-cols-[220px_1fr] gap-6 md:gap-10">
+        <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7f7871] md:pt-4">What listeners say</div>
+        <div>
+          <div class="font-editorial text-[72px] leading-[0.6] text-[#ef584d] h-[34px]" aria-hidden="true">&ldquo;</div>
+          <div class="relative min-h-[190px] md:min-h-[140px]" id="testimonial-slider">
+            {testimonials.map((t, i) => (
+              <div class={`testimonial-slide absolute inset-0 transition-opacity duration-700 ${i === 0 ? 'opacity-100' : 'opacity-0'}`} data-slide-idx={i}>
+                <p class="font-editorial text-[24px] md:text-[30px] leading-[1.2] text-[#ede8e2] max-w-[760px]">{t}</p>
+              </div>
+            ))}
           </div>
-
-          {/* Right: FAQ accordion */}
-          <div class="space-y-0">
-            {faqs.map((faq, i) => (
-              <details class="group border-b border-[#1c1c1c]" open={i === 0}>
-                <summary class="flex items-center justify-between py-5 cursor-pointer list-none">
-                  <span class="text-[15px] font-semibold text-[#ddd] group-hover:text-white transition-colors pr-4">{faq.q}</span>
-                  <span class="text-[20px] text-[#555] group-open:hidden flex-shrink-0">+</span>
-                  <span class="text-[20px] text-[#555] hidden group-open:inline flex-shrink-0">&minus;</span>
-                </summary>
-                <div class="pb-5 pr-8">
-                  <p class="text-[14px] text-[#888] leading-relaxed">{faq.a}</p>
-                </div>
-              </details>
+          <div class="flex items-center gap-2 mt-6" id="testimonial-dots">
+            {testimonials.map((_, i) => (
+              <button class={i === 0 ? 'w-6 h-1.5 rounded-full bg-[#ef584d] transition-all' : 'w-3 h-1.5 rounded-full bg-white/20 hover:bg-white/40 transition-all'} data-t-dot={i} aria-label={`Quote ${i + 1}`}></button>
             ))}
           </div>
         </div>
       </div>
     </section>
 
-
-    {/* ═══ PLATFORM BAR ═══ */}
-    <section class="border-t border-[#1c1c1c] mb-16">
-      <div class="max-w-[900px] mx-auto px-4 md:px-6">
-        <div class="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 py-6">
-          <a href={show.spotify} target="_blank" rel="noopener" class="flex items-center gap-2 text-[13px] text-[#888] hover:text-[#1DB954] transition-colors">
-            <span class="w-3 h-3 rounded-full bg-[#1DB954]"></span> Spotify
-          </a>
-          <a href={show.apple} target="_blank" rel="noopener" class="opacity-50 hover:opacity-100 transition-opacity" title="Apple Podcasts">
-            <svg viewBox="0 0 32 32" class="w-8 h-8"><path fill="#BC5FE8" d="M16 0C7.163 0 0 7.163 0 16s7.163 16 16 16 16-7.163 16-16S24.837 0 16 0zm0 4.8a11.2 11.2 0 110 22.4 11.2 11.2 0 010-22.4zm0 3.2a8 8 0 100 16 8 8 0 000-16zm0 2.4a2.8 2.8 0 110 5.6 2.8 2.8 0 010-5.6zm-1.6 7.2h3.2l.8 7.6h-4.8l.8-7.6z"/></svg>
-          </a>
-          <a href={show.youtube} target="_blank" rel="noopener" class="opacity-50 hover:opacity-100 transition-opacity" title="YouTube">
-            <svg viewBox="0 0 24 24" class="w-8 h-8"><path fill="#FF0000" d="M23.498 6.186a3.016 3.016 0 00-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 00.502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 002.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 002.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
-          </a>
+    {/* ═══ ABOUT / FAQ ═══ */}
+    <section class="border-t border-[#24211e]">
+      <div class="max-w-[1200px] mx-auto px-4 md:px-6 py-14 grid grid-cols-1 md:grid-cols-[1fr_1.2fr] gap-10 items-start">
+        <h2 class="font-editorial text-[40px] md:text-[48px] leading-[1.02] text-[#ede8e2]">About the<br />Product Impact Podcast</h2>
+        <div>
+          {faqs.map((faq, i) => (
+            <details class="group border-b border-[#24211e]" open={i === 0}>
+              <summary class="flex items-center justify-between gap-4 py-5 cursor-pointer list-none">
+                <span class="font-editorial text-[21px] leading-[1.2] text-[#ede8e2] group-hover:text-white transition-colors">{faq.q}</span>
+                <span class="text-[22px] text-[#7f7871] group-open:rotate-45 transition-transform flex-shrink-0" aria-hidden="true">+</span>
+              </summary>
+              <div class="pb-6 pr-8">
+                <p class="text-[15px] text-[#b9b2aa] leading-relaxed">{faq.a}</p>
+              </div>
+            </details>
+          ))}
         </div>
       </div>
     </section>
+
+    {/* ═══ PARTNERS ═══ */}
+    <section class="border-t border-[#24211e]">
+      <div class="max-w-[1200px] mx-auto px-4 md:px-6 py-12">
+        <div class="flex items-center justify-between mb-6">
+          <h2 class="font-editorial text-[32px] text-[#ede8e2]">Our partners</h2>
+          <a href="/partnerships/" class="text-[12px] text-[#7f7871] hover:text-white transition-colors">Sponsorship info →</a>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {sponsors.map((s, i) => (
+            <a href={s.url} target="_blank" rel="noopener" class="group relative flex flex-col justify-between gap-6 p-7 rounded-[14px] border border-[#1b1917] hover:border-[#3a3430] transition-colors min-h-[200px]">
+              <div class={`flex items-center ${i === 0 ? 'h-[84px]' : 'h-[56px]'}`}>
+                <img src={s.logoUrl} alt={`${s.name} logo`} class={`object-contain max-h-full opacity-85 group-hover:opacity-100 transition-opacity ${i === 0 ? 'max-w-[240px]' : 'max-w-[240px]'}`} loading="lazy" />
+              </div>
+              <p class="text-[15px] text-[#b9b2aa] leading-relaxed max-w-[380px]">{s.tagline}</p>
+              <span class="absolute top-6 right-6 text-[#5a544f] group-hover:text-white transition-colors" aria-hidden="true">↗</span>
+            </a>
+          ))}
+        </div>
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-4 p-6 rounded-[14px] border border-[#1b1917]">
+          <div class="min-w-0 flex-1">
+            <p class="font-editorial text-[22px] text-[#ede8e2]">Interested in sponsoring?</p>
+            <p class="text-[13px] text-[#7f7871] mt-0.5">Reach thousands of product leaders and organizational product adoption leaders.</p>
+          </div>
+          <a href="/partnerships/" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full border border-[#3a3430] text-[#ede8e2] text-[13px] font-semibold hover:border-[#7f7871] transition-colors shrink-0">Get in touch →</a>
+        </div>
+      </div>
+    </section>
+
+    {/* ═══ PLATFORM BAR ═══ */}
+    <section class="border-t border-[#24211e]">
+      <div class="max-w-[1200px] mx-auto px-4 md:px-6 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 py-7 text-[13px] text-[#7f7871]">
+        <span class="font-editorial text-[18px] text-[#b9b2aa]">Listen on</span>
+        <a href={show.spotify} target="_blank" rel="noopener" class="flex items-center gap-2 hover:text-white transition-colors"><span class="w-2 h-2 rounded-full bg-[#1DB954]"></span>Spotify</a>
+        <a href={show.apple} target="_blank" rel="noopener" class="flex items-center gap-2 hover:text-white transition-colors"><span class="w-2 h-2 rounded-full bg-[#BC5FE8]"></span>Apple Podcasts</a>
+        <a href={show.youtube} target="_blank" rel="noopener" class="flex items-center gap-2 hover:text-white transition-colors"><span class="w-2 h-2 rounded-full bg-[#FF3B30]"></span>YouTube</a>
+      </div>
+    </section>
+    <RingArt variant="stripe" seed="podcast-bottom" height={6} class="block w-full h-[6px]" />
 
   </main>
 
@@ -455,21 +465,21 @@ const jsonLd = [
     var titleSize = isDesktop ? 'text-[11px] p-3' : 'text-[10px] p-2';
     var labelSize = isDesktop ? 'text-[9px] px-2 py-0.5' : 'text-[8px] px-1.5 py-0.5';
     var safeTitle = (short.title || '').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-    return '<div class="short-card relative rounded-xl overflow-hidden border border-[#1c1c1c] shadow-xl group cursor-pointer" style="aspect-ratio:9/16;" data-video-id="' + short.videoId + '">'
+    return '<div class="short-card relative rounded-lg overflow-hidden border border-[#24211e] shadow-xl group cursor-pointer" style="aspect-ratio:9/16;" data-video-id="' + short.videoId + '">'
       + '<img src="' + short.thumbnail + '" alt="' + safeTitle + '" class="absolute inset-0 w-full h-full object-cover" loading="lazy" />'
       + '<div class="absolute inset-0 bg-black/50 group-hover:bg-black/20 transition-all duration-500"></div>'
-      + '<div class="absolute top-2 right-2 z-10"><span class="' + labelSize + ' font-bold uppercase tracking-wider text-white bg-black/70 backdrop-blur-sm rounded px-1.5 py-0.5">' + label + '</span></div>'
+      + '<div class="absolute top-2 left-2 z-10"><span class="' + labelSize + ' font-semibold uppercase tracking-[0.14em] text-[#ede8e2] bg-black/70 backdrop-blur-sm rounded px-1.5 py-0.5">' + label + '</span></div>'
       + '<button type="button" class="short-play-btn absolute inset-0 flex items-center justify-center cursor-pointer" aria-label="Play: ' + safeTitle + '">'
       + '<div class="' + playSize + ' rounded-full bg-white/95 flex items-center justify-center shadow-xl hover:scale-110 transition-transform"><svg class="' + iconSize + ' text-black ml-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div>'
       + '</button>'
-      + '<div class="absolute bottom-0 inset-x-0 ' + titleSize + ' bg-gradient-to-t from-black/80 to-transparent pointer-events-none"><span class="font-medium text-white/90 line-clamp-2">' + safeTitle + '</span></div>'
+      + '<div class="absolute bottom-0 inset-x-0 ' + titleSize + ' bg-gradient-to-t from-black/85 to-transparent pointer-events-none"><span class="font-editorial text-[1.35em] leading-[1.15] text-[#ede8e2] line-clamp-3">' + safeTitle + '</span></div>'
       + '</div>';
   }
 
   function unavailableCard(label, isDesktop) {
     var sz = isDesktop ? 'text-xs' : 'text-[10px]';
     var pad = isDesktop ? 'p-4' : 'p-3';
-    return '<div class="relative rounded-xl overflow-hidden bg-[#111] border border-dashed border-[#1c1c1c]" style="aspect-ratio:9/16;"><div class="absolute inset-0 flex items-center justify-center ' + pad + ' text-center"><span class="' + sz + ' text-[#555]">' + label + ' unavailable</span></div></div>';
+    return '<div class="relative rounded-lg overflow-hidden bg-[#151413] border border-[#24211e]" style="aspect-ratio:9/16;"><div class="absolute inset-0 flex items-center justify-center ' + pad + ' text-center"><span class="' + sz + ' text-[#5a544f]">' + label + ' unavailable</span></div></div>';
   }
 
   function bindPlay(el) {
@@ -631,8 +641,8 @@ const jsonLd = [
     slides.forEach(function(s, i) { s.style.opacity = i === idx ? '1' : '0'; });
     dots.forEach(function(d, i) {
       d.className = i === idx
-        ? 'w-5 h-2 rounded-full bg-[#ff6b4a] transition-all'
-        : 'w-2 h-2 rounded-full bg-white/20 hover:bg-white/40 transition-all';
+        ? 'w-6 h-1.5 rounded-full bg-[#ef584d] transition-all'
+        : 'w-3 h-1.5 rounded-full bg-white/20 hover:bg-white/40 transition-all';
     });
   }
   dots.forEach(function(d, i) { d.addEventListener('click', function() { goTo(i); }); });
@@ -641,5 +651,6 @@ const jsonLd = [
 </script>
 
 <style is:global>
-  #podcast-episode-grid > a:nth-child(n+9) { /* handled by JS hidden class */ }
+  .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+  .scrollbar-hide::-webkit-scrollbar { display: none; }
 </style>

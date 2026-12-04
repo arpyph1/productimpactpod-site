@@ -1,0 +1,28 @@
+---
+// Circular photo (or initials) framed by a band of logo-style rings.
+import { ringPaths, seedFrom, type RingColor } from "@lib/rings";
+
+interface Props {
+  seed: string | number;
+  tint?: RingColor;
+  src?: string | null;
+  alt?: string;
+  /** Shown when there is no photo. */
+  initials?: string;
+  class?: string;
+}
+
+const { seed, tint = "red", src, alt = "", initials = "", class: cls = "" } = Astro.props;
+const rings = ringPaths({ cx: 120, cy: 120, rMin: 100, rMax: 117, width: 4.2, gap: 2.2, seed: seedFrom(seed), tint, tintBias: 0.6, segMin: 1, segMax: 3 });
+---
+
+<div class={`relative aspect-square ${cls}`}>
+  <svg class="absolute inset-0 w-full h-full" viewBox="0 0 240 240" aria-hidden="true" focusable="false" set:html={rings} />
+  <div class="absolute inset-[17%] rounded-full overflow-hidden bg-[#1b1917] flex items-center justify-center">
+    {src ? (
+      <img src={src} alt={alt} class="w-full h-full object-cover" loading="lazy" decoding="async" />
+    ) : (
+      <span class="font-editorial text-[#b9b2aa] text-[1.15em] leading-none">{initials}</span>
+    )}
+  </div>
+</div>

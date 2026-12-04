@@ -3,26 +3,35 @@ import BaseLayout from "@layouts/BaseLayout.astro";
 import Nav from "@components/Nav.astro";
 import Footer from "@components/Footer.astro";
 import { fetchPodcastEpisodes } from "@lib/rss";
+import { getAllEpisodes } from "@lib/supabase";
+import RingArt from "@components/RingArt.astro";
+import EpisodeCover from "@components/EpisodeCover.astro";
+import { THEME_RING, RING, ringTextHex, type RingColor } from "@lib/rings";
 
 const episodes = await fetchPodcastEpisodes(100);
+// Feed GUID → on-site episode page; cards link there when one exists.
+const episodeSlugByGuid = new Map(
+  (await getAllEpisodes()).filter((e) => e.slug).map((e) => [e.episode_guid, e.slug as string]),
+);
+const COVER_TINTS: RingColor[] = ["green", "purple", "yellow", "rust", "sky", "orange"];
 const siteUrl = "https://productimpactpod.com";
 
 const themes = [
-  { slug: "ai-product-strategy", label: "AI Product Strategy", color: "#ff6b4a",
+  { slug: "ai-product-strategy", label: "AI Product Strategy", color: RING[THEME_RING["ai-product-strategy"]],
     keywords: ["product strategy", "roadmap", "prioriti", "product-market", "product leader", "product manag", "pm ", "product vision", "product thinking", "strategic", "ship"] },
-  { slug: "adoption-organizational-change", label: "Adoption & Organizational Change", color: "#f5a623",
+  { slug: "adoption-organizational-change", label: "Adoption & Organizational Change", color: RING[THEME_RING["adoption-organizational-change"]],
     keywords: ["adoption", "organizational", "change management", "transformation", "enterprise", "scale", "scaling", "resistance", "stakeholder", "champion", "pilot", "rollout", "workforce"] },
-  { slug: "agents-agentic-systems", label: "Agents & Agentic Systems", color: "#9b7bff",
+  { slug: "agents-agentic-systems", label: "Agents & Agentic Systems", color: RING[THEME_RING["agents-agentic-systems"]],
     keywords: ["agent", "agentic", "autonomous", "multi-agent", "orchestrat", "tool use", "function call", "reasoning", "chain of thought", "copilot"] },
-  { slug: "data-semantics-knowledge-foundations", label: "Data, Semantics & Knowledge Foundations", color: "#5ba3cc",
+  { slug: "data-semantics-knowledge-foundations", label: "Data, Semantics & Knowledge Foundations", color: RING[THEME_RING["data-semantics-knowledge-foundations"]],
     keywords: ["data", "knowledge", "semantic", "ontolog", "taxonomy", "graph", "rag", "retrieval", "embedding", "vector", "fine-tun", "training data", "annotation", "label"] },
-  { slug: "evaluation-benchmarking", label: "Evaluation & Benchmarking", color: "#6bbf71",
+  { slug: "evaluation-benchmarking", label: "Evaluation & Benchmarking", color: RING[THEME_RING["evaluation-benchmarking"]],
     keywords: ["evaluat", "benchmark", "metric", "measur", "kpi", "roi", "impact measur", "testing", "a/b test", "experiment", "performance", "accuracy", "quality"] },
-  { slug: "go-to-market-distribution", label: "Go-to-Market & Distribution", color: "#ff8566",
+  { slug: "go-to-market-distribution", label: "Go-to-Market & Distribution", color: RING[THEME_RING["go-to-market-distribution"]],
     keywords: ["go-to-market", "gtm", "distribution", "pricing", "monetiz", "freemium", "growth", "acquisition", "retention", "churn", "market", "competitive", "positioning", "launch"] },
-  { slug: "governance-risk-trust", label: "Governance, Risk & Trust", color: "#c96bff",
+  { slug: "governance-risk-trust", label: "Governance, Risk & Trust", color: RING[THEME_RING["governance-risk-trust"]],
     keywords: ["governance", "risk", "trust", "safety", "ethic", "bias", "fairness", "regulat", "compliance", "transparen", "accountab", "responsible", "guardrail", "alignment", "privacy"] },
-  { slug: "ux-experience-design-for-ai", label: "UX & Experience Design for AI", color: "#4ab8c9",
+  { slug: "ux-experience-design-for-ai", label: "UX & Experience Design for AI", color: RING[THEME_RING["ux-experience-design-for-ai"]],
     keywords: ["ux", "user experience", "design", "interface", "interaction", "usability", "accessibility", "human-centered", "human-computer", "hci", "conversational", "prompt", "persona", "prototype", "wireframe"] },
 ];
 
@@ -68,94 +77,93 @@ const categorizedEpisodes = episodes.map(ep => ({
   canonicalUrl={`${siteUrl}/episodes/`}
 >
   <Nav logoSrc="/nav-logo-full.png" />
+  <RingArt variant="stripe" seed="episodes-top" height={10} rows={2} class="block w-full h-[10px]" />
 
-  <main class="max-w-[1200px] mx-auto px-4 md:px-6 py-8">
-    <header class="mb-6">
-      <div class="flex items-baseline gap-2 mb-1">
-        <h1 class="text-[28px] md:text-[36px] font-extrabold text-white tracking-tight">Episodes</h1>
-        <span class="text-[16px] font-bold text-[#ff6b4a]" id="ep-count">{episodes.length}</span>
+  <main class="bg-[#0c0b0a]">
+    <div class="max-w-[1200px] mx-auto px-4 md:px-6 pt-10 md:pt-12 pb-16">
+      <header class="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7f7871] flex items-center gap-2">
+            <RingArt variant="mini" tint="red" class="w-3 h-3" /><a href="/podcast/" class="hover:text-white transition-colors">The podcast</a>
+          </div>
+          <h1 class="font-editorial text-[52px] md:text-[68px] leading-[0.98] text-[#ede8e2] mt-3">
+            Episodes <span class="text-[#7f7871] text-[0.6em] align-middle" id="ep-count">{episodes.length}</span>
+          </h1>
+          <p class="text-[15px] text-[#b9b2aa] mt-2">Every episode of the Product Impact Podcast. Search or filter by theme and lens.</p>
+        </div>
+      </header>
+
+      {/* Search */}
+      <div class="relative mb-6">
+        <svg class="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#7f7871]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        <input type="text" id="ep-search" placeholder="Search episodes by title or description..."
+          class="w-full pl-12 pr-4 py-3.5 bg-[#0c0b0a] border border-[#3a3430] rounded-full text-[15px] text-white placeholder:text-[#5a544f] focus:outline-none focus:border-[#7f7871] transition-colors" />
       </div>
-      <p class="text-[14px] text-[#777]">All episodes of the Product Impact Podcast.</p>
-    </header>
 
-    {/* Search */}
-    <div class="relative mb-6">
-      <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#555]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-      <input type="text" id="ep-search" placeholder="Search episodes by title or description..."
-        class="w-full pl-11 pr-4 py-3 bg-[#111] border border-[#222] rounded-xl text-[14px] text-white placeholder:text-[#555] focus:outline-none focus:border-[#ff6b4a]/50 transition-colors" />
-    </div>
-
-    {/* Theme filters */}
-    <div class="mb-4">
-      <div class="text-[10px] font-bold uppercase tracking-wider text-[#555] mb-2">Themes</div>
-      <div class="flex flex-wrap gap-2" id="theme-filters">
-        {themes.map(t => (
-          <button data-theme={t.slug}
-            class="theme-pill px-3 py-1.5 rounded-full text-[12px] font-medium border border-[#222] text-[#888] hover:text-white hover:border-[#444] transition-all"
-            style={`--pill-color: ${t.color}`}>
-            {t.label}
-          </button>
-        ))}
+      {/* Theme filters */}
+      <div class="mb-4">
+        <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7f7871] mb-2.5">Themes</div>
+        <div class="flex flex-wrap gap-2" id="theme-filters">
+          {themes.map(t => (
+            <button data-theme={t.slug}
+              class="theme-pill inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[13px] font-medium border border-[#3a3430] text-[#b9b2aa] hover:text-white hover:border-[#7f7871] transition-all"
+              style={`--pill-color: ${t.color}`}>
+              <span class="w-2 h-2 rounded-full" style={`background:${t.color}`}></span>{t.label}
+            </button>
+          ))}
+        </div>
       </div>
-    </div>
 
-    {/* Focus filters */}
-    <div class="mb-6">
-      <div class="text-[10px] font-bold uppercase tracking-wider text-[#555] mb-2">Focus</div>
-      <div class="flex flex-wrap gap-2" id="focus-filters">
-        {focusLenses.map(f => (
-          <button data-focus={f.slug}
-            class="focus-pill px-3 py-1.5 rounded-full text-[12px] font-medium border border-[#222] text-[#888] hover:text-white hover:border-[#444] transition-all">
-            {f.label}
-          </button>
-        ))}
+      {/* Focus filters */}
+      <div class="mb-8">
+        <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7f7871] mb-2.5">Focus</div>
+        <div class="flex flex-wrap gap-2" id="focus-filters">
+          {focusLenses.map(f => (
+            <button data-focus={f.slug}
+              class="focus-pill px-3.5 py-1.5 rounded-full text-[13px] font-medium border border-[#3a3430] text-[#b9b2aa] hover:text-white hover:border-[#7f7871] transition-all">
+              {f.label}
+            </button>
+          ))}
+        </div>
       </div>
-    </div>
 
-    {/* Active filters status */}
-    <div class="flex items-center justify-between mb-4">
-      <div class="text-[13px] text-[#888]"><span id="ep-visible-count">{episodes.length}</span> episodes</div>
-      <button id="clear-filters" class="text-[12px] text-[#ff6b4a] hover:text-[#ff8566] font-medium hidden transition-colors">
-        &times; Clear all filters
-      </button>
-    </div>
+      {/* Active filters status */}
+      <div class="flex items-center justify-between mb-5 pb-4 border-b border-[#24211e]">
+        <div class="text-[13px] text-[#7f7871]"><span id="ep-visible-count">{episodes.length}</span> episodes</div>
+        <button id="clear-filters" class="text-[13px] text-[#ef584d] hover:text-white font-medium hidden transition-colors">
+          &times; Clear all filters
+        </button>
+      </div>
 
-    {/* Episodes grid */}
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="episodes-grid">
-      {categorizedEpisodes.map((ep, i) => {
-        const epLabel = ep.episodeNumber ? `EP ${ep.episodeNumber}` : "";
-        const date = ep.pubDate || "";
-        return (
-          <a href={ep.link || "#"} target="_blank" rel="noopener"
-            class="group block ep-item"
-            data-ep-item
-            data-title={ep.title.toLowerCase()}
-            data-desc={ep.description.toLowerCase()}
-            data-themes={ep.themes.join(",")}
-            data-focus={ep.focus.join(",")}>
-            <div class="relative aspect-square rounded-xl overflow-hidden mb-2 border border-[#1c1c1c]">
-              {ep.imageUrl ? (
-                <img src={ep.imageUrl} alt={ep.title} class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" loading={i < 8 ? "eager" : "lazy"} />
-              ) : (
-                <div class="w-full h-full bg-[#111] flex items-center justify-center"><span class="text-[36px]">🎙</span></div>
-              )}
-              <div class="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                <div class="w-12 h-12 rounded-full bg-white/90 flex items-center justify-center shadow-xl">
-                  <svg class="w-5 h-5 text-black ml-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-                </div>
-              </div>
-              {epLabel && <div class="absolute bottom-2 left-2 text-[10px] font-bold text-white bg-black/60 backdrop-blur-sm px-2 py-0.5 rounded">{epLabel}</div>}
-            </div>
-            <h3 class="text-[13px] font-semibold text-[#ccc] group-hover:text-white leading-snug line-clamp-2 mb-1 transition-colors">{ep.title}</h3>
-            <div class="text-[11px] text-[#555]">{date}</div>
-          </a>
-        );
-      })}
-    </div>
+      {/* Episodes grid */}
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-10" id="episodes-grid">
+        {categorizedEpisodes.map((ep, i) => {
+          const epLabel = ep.episodeNumber ? `Ep. ${ep.episodeNumber}` : "Episode";
+          const date = ep.pubDate ? new Date(ep.pubDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+          const slug = episodeSlugByGuid.get(ep.guid);
+          const primary = ep.themes[0];
+          const tint: RingColor = (primary && THEME_RING[primary]) || COVER_TINTS[i % COVER_TINTS.length];
+          return (
+            <a {...(slug ? { href: `/episodes/${slug}/` } : { href: ep.link || "#", target: "_blank", rel: "noopener" })}
+              class="group block ep-item"
+              data-ep-item
+              data-title={ep.title.toLowerCase()}
+              data-desc={ep.description.toLowerCase()}
+              data-themes={ep.themes.join(",")}
+              data-focus={ep.focus.join(",")}>
+              <EpisodeCover imageUrl={ep.imageUrl} title={ep.title} seed={ep.guid || ep.title} tint={tint} loading={i < 8 ? "eager" : "lazy"} play />
+              <div class="text-[11px] font-semibold uppercase tracking-[0.14em] mt-3.5" style={`color:${ringTextHex(tint)}`}>{epLabel}{ep.duration ? <span class="text-[#7f7871]"> · {ep.duration}</span> : null}</div>
+              <h3 class="font-editorial text-[20px] leading-[1.16] text-[#ede8e2] group-hover:text-white mt-1 line-clamp-3 transition-colors">{ep.title}</h3>
+              <div class="text-[12px] text-[#5a544f] mt-1.5">{date}</div>
+            </a>
+          );
+        })}
+      </div>
 
-    {categorizedEpisodes.length === 0 && (
-      <p class="text-[#666] text-center py-16">No episodes found.</p>
-    )}
+      {categorizedEpisodes.length === 0 && (
+        <p class="text-[#7f7871] text-center py-16">No episodes found.</p>
+      )}
+    </div>
   </main>
 
   <Footer />
@@ -239,9 +247,9 @@ const categorizedEpisodes = episodes.map(ep => ({
         btn.style.background = '';
       } else {
         activeFocus.add(slug);
-        btn.style.borderColor = '#ff6b4a';
+        btn.style.borderColor = '#ef584d';
         btn.style.color = '#fff';
-        btn.style.background = '#ff6b4a15';
+        btn.style.background = '#ef584d15';
       }
       applyFilters();
     });
